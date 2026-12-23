@@ -269,16 +269,19 @@ export function TimelinePanel({
   return (
     <section className="rk-panel flex flex-col min-h-0 h-full overflow-hidden select-none">
       {/* Header */}
-      <div className="rk-panel-header shrink-0 py-1.5">
-        <span>Timeline</span>
-        <span className="font-mono text-[10.5px] text-[#8a95b5] tabular-nums">
-          {clips.length} klip · {captions.length} teks · {overlays.length} overlay · {cameraKeyframes.length} kamera · {sfxEvents.length + audioClips.length} suara
+      <div className="rk-panel-header shrink-0 py-1.5 gap-2">
+        <span className="shrink-0">Timeline</span>
+        <span className="font-mono text-[9.5px] sm:text-[10.5px] text-[#8a95b5] tabular-nums truncate">
+          <span className="sm:hidden">{clips.length} klip · {captions.length} teks · {overlays.length} ov</span>
+          <span className="hidden sm:inline">
+            {clips.length} klip · {captions.length} teks · {overlays.length} overlay · {cameraKeyframes.length} kamera · {sfxEvents.length + audioClips.length} suara
+          </span>
         </span>
       </div>
 
       {/* Toolbar */}
-      <div className="shrink-0 h-9 px-2.5 bg-[#0d1019] border-b border-[#1f2438] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+      <div className="shrink-0 h-9 px-2 bg-[#0d1019] border-b border-[#1f2438] flex items-center justify-between gap-2 overflow-x-auto rk-no-scrollbar">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={onSplitAtPlayhead}
             disabled={!video}
@@ -355,8 +358,8 @@ export function TimelinePanel({
 
       {/* Main Tracks Area + Right VU Meter */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Track Labels Column */}
-        <div className="w-[104px] shrink-0 bg-[#0c0f17] border-r border-[#1f2438] flex flex-col">
+        {/* Track Labels Column (narrower on mobile phones!) */}
+        <div className="w-[74px] sm:w-[104px] shrink-0 bg-[#0c0f17] border-r border-[#1f2438] flex flex-col whitespace-nowrap">
           {/* Ruler corner */}
           <div className="h-5 shrink-0 border-b border-[#1c2235]" />
 
@@ -375,16 +378,18 @@ export function TimelinePanel({
           </div>
 
           {/* Overlay 2 label */}
-          <div className="h-[26px] shrink-0 px-2.5 flex items-center justify-between border-b border-[#171c2c] text-[10px] font-medium text-fuchsia-300/90">
-            <span>Overlay 2</span>
+          <div className="h-[26px] shrink-0 px-2 sm:px-2.5 flex items-center justify-between border-b border-[#171c2c] text-[9.5px] sm:text-[10px] font-medium text-fuchsia-300/90">
+            <span className="sm:hidden">OV 2</span>
+            <span className="hidden sm:inline">Overlay 2</span>
             <button onClick={onToggleOverlay2Visible} className="text-[#7c87a6] hover:text-white cursor-pointer">
               {overlay2Visible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3 text-rose-400" />}
             </button>
           </div>
 
           {/* Overlay 1 label */}
-          <div className="h-[26px] shrink-0 px-2.5 flex items-center justify-between border-b border-[#171c2c] text-[10px] font-medium text-violet-300/90">
-            <span>Overlay 1</span>
+          <div className="h-[26px] shrink-0 px-2 sm:px-2.5 flex items-center justify-between border-b border-[#171c2c] text-[9.5px] sm:text-[10px] font-medium text-violet-300/90">
+            <span className="sm:hidden">OV 1</span>
+            <span className="hidden sm:inline">Overlay 1</span>
             <button onClick={onToggleOverlay1Visible} className="text-[#7c87a6] hover:text-white cursor-pointer">
               {overlay1Visible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3 text-rose-400" />}
             </button>
@@ -752,8 +757,8 @@ export function TimelinePanel({
           </div>
         </div>
 
-        {/* Right Stereo Audio VU Meter (matching screenshot) */}
-        <div className="w-10 shrink-0 bg-[#0b0e17] border-l border-[#1f2438] flex flex-col items-center py-1.5 gap-1">
+        {/* Right Stereo Audio VU Meter (desktop/tablet) */}
+        <div className="hidden sm:flex w-10 shrink-0 bg-[#0b0e17] border-l border-[#1f2438] flex-col items-center py-1.5 gap-1">
           <span className="text-[7.5px] font-mono font-bold text-rose-400 tracking-tighter">OVER</span>
           <div className="flex-1 flex items-center gap-[3px] py-0.5">
             {[0, 1].map((ch) => (

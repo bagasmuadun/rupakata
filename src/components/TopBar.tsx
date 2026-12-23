@@ -59,9 +59,9 @@ export function TopBar({
   const [editingTitle, setEditingTitle] = useState(false);
 
   return (
-    <header className="h-12 shrink-0 flex items-center justify-between px-3 bg-[#0c0f17] border-b border-[#1f2438] select-none z-20">
+    <header className="h-12 shrink-0 flex items-center justify-between px-2.5 sm:px-3 bg-[#0c0f17] border-b border-[#1f2438] select-none z-20 gap-2">
       {/* Left: Brand RupaKata + bagasstudio.lab */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#6d87ff] via-[#5e7bff] to-[#9b6bff] flex items-center justify-center shadow-[0_2px_12px_rgba(94,123,255,0.38)] shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -75,20 +75,23 @@ export function TopBar({
           </div>
           <div className="flex flex-col leading-none">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-[14px] font-bold tracking-tight text-white">RupaKata</span>
-              <span className="text-[9.5px] font-medium tracking-wide text-[#7c88ab]">
+              <span className="text-[13.5px] sm:text-[14px] font-bold tracking-tight text-white">RupaKata</span>
+              <span className="hidden sm:inline text-[9.5px] font-medium tracking-wide text-[#7c88ab]">
                 bagasstudio.lab
               </span>
             </div>
+            <span className="sm:hidden text-[8.5px] font-medium tracking-wide text-[#7c88ab] mt-0.5">
+              bagasstudio.lab
+            </span>
           </div>
         </div>
 
-        <div className="w-px h-5 bg-[#23283d] mx-1" />
+        <div className="hidden sm:block w-px h-5 bg-[#23283d] mx-1" />
 
         <button
           onClick={onUploadClick}
           title="Import Video Talking Head"
-          className="h-7 px-2.5 rounded-md bg-[#161a29] hover:bg-[#1e2438] border border-[#272d44] text-[#cfd8ee] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer"
+          className="h-7 px-2 sm:px-2.5 rounded-md bg-[#161a29] hover:bg-[#1e2438] border border-[#272d44] text-[#cfd8ee] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5 text-[#7f96ff]" />
           <span className="hidden sm:inline">Import</span>
@@ -97,7 +100,7 @@ export function TopBar({
         <button
           onClick={onOpenProjects}
           title="Manajer Proyek"
-          className="h-7 px-2 rounded-md bg-[#161a29] hover:bg-[#1e2438] border border-[#272d44] text-[#cfd8ee] text-[11px] font-medium flex items-center gap-1 transition cursor-pointer"
+          className="hidden md:flex h-7 px-2 rounded-md bg-[#161a29] hover:bg-[#1e2438] border border-[#272d44] text-[#cfd8ee] text-[11px] font-medium items-center gap-1 transition cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-[#8ea4ff]" />
           <span className="hidden lg:inline">Proyek</span>
@@ -115,7 +118,7 @@ export function TopBar({
         <button
           onClick={onSaveProject}
           title="Simpan Proyek (⌘S)"
-          className="h-7 w-7 rounded-md bg-transparent hover:bg-[#191e30] text-[#8d98b6] hover:text-white flex items-center justify-center transition cursor-pointer"
+          className="hidden md:flex h-7 w-7 rounded-md bg-transparent hover:bg-[#191e30] text-[#8d98b6] hover:text-white items-center justify-center transition cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
         </button>
@@ -127,8 +130,8 @@ export function TopBar({
         )}
       </div>
 
-      {/* Center: Project title */}
-      <div className="flex-1 flex items-center justify-center px-4 min-w-0">
+      {/* Center: Project title (desktop/tablet) */}
+      <div className="hidden md:flex flex-1 items-center justify-center px-3 min-w-0">
         {editingTitle ? (
           <input
             autoFocus
@@ -144,7 +147,7 @@ export function TopBar({
           <button
             onClick={() => setEditingTitle(true)}
             title="Klik untuk ganti judul proyek"
-            className="text-[12.5px] font-semibold text-[#e6ecf8] hover:text-white hover:bg-[#161a29] px-3 py-1 rounded-md truncate max-w-[340px] transition cursor-pointer"
+            className="text-[12.5px] font-semibold text-[#e6ecf8] hover:text-white hover:bg-[#161a29] px-3 py-1 rounded-md truncate max-w-[300px] transition cursor-pointer"
           >
             {projectTitle || 'Proyek Talking Head Baru'}
           </button>
@@ -152,15 +155,16 @@ export function TopBar({
       </div>
 
       {/* Right: Tools & Ekspor */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {isDemoMode ? (
           <button
             onClick={onOpenDemoInfo}
             title="Mode Demo Web — Klik untuk download versi penuh gratis"
-            className="hidden sm:flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10px] font-semibold text-amber-200 mr-1 transition cursor-pointer"
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[9.5px] sm:text-[10px] font-semibold text-amber-200 transition cursor-pointer"
           >
-            <Sparkles className="w-2.5 h-2.5 text-amber-400" />
-            <span>Demo · Download</span>
+            <Sparkles className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+            <span className="sm:hidden">Demo</span>
+            <span className="hidden sm:inline">Demo · Download</span>
           </button>
         ) : whisperModel ? (
           <div
@@ -176,7 +180,7 @@ export function TopBar({
           onClick={onUndo}
           disabled={!canUndo}
           title="Undo (⌘Z)"
-          className="h-7 w-7 rounded-md hover:bg-[#191e30] disabled:opacity-30 text-[#9aa4c2] hover:text-white flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
+          className="hidden sm:flex h-7 w-7 rounded-md hover:bg-[#191e30] disabled:opacity-30 text-[#9aa4c2] hover:text-white items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
         >
           <Undo2 className="w-3.5 h-3.5" />
         </button>
@@ -184,17 +188,17 @@ export function TopBar({
           onClick={onRedo}
           disabled={!canRedo}
           title="Redo (⌘⇧Z)"
-          className="h-7 w-7 rounded-md hover:bg-[#191e30] disabled:opacity-30 text-[#9aa4c2] hover:text-white flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
+          className="hidden sm:flex h-7 w-7 rounded-md hover:bg-[#191e30] disabled:opacity-30 text-[#9aa4c2] hover:text-white items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
         >
           <Redo2 className="w-3.5 h-3.5" />
         </button>
 
-        <div className="w-px h-4 bg-[#23283d] mx-1" />
+        <div className="hidden md:block w-px h-4 bg-[#23283d] mx-1" />
 
         <button
           onClick={onToggleSafeZone}
           title="Toggle Safe Zone TikTok / Reels"
-          className={`h-7 w-7 rounded-md flex items-center justify-center transition cursor-pointer ${
+          className={`hidden sm:flex h-7 w-7 rounded-md items-center justify-center transition cursor-pointer ${
             showSafeZone
               ? 'bg-[#5e7bff]/20 text-[#9cb0ff] border border-[#5e7bff]/40'
               : 'hover:bg-[#191e30] text-[#8d98b6] hover:text-white'
@@ -206,7 +210,7 @@ export function TopBar({
         <button
           onClick={onOpenShortcuts}
           title="Shortcut Keyboard"
-          className="h-7 w-7 rounded-md hover:bg-[#191e30] text-[#8d98b6] hover:text-white flex items-center justify-center transition cursor-pointer"
+          className="hidden lg:flex h-7 w-7 rounded-md hover:bg-[#191e30] text-[#8d98b6] hover:text-white items-center justify-center transition cursor-pointer"
         >
           <Keyboard className="w-3.5 h-3.5" />
         </button>
@@ -219,7 +223,7 @@ export function TopBar({
         <button
           onClick={onOpenExport}
           disabled={!hasVideo}
-          className="ml-1 h-8 px-3.5 rounded-lg bg-[#6b86ff] hover:bg-[#7d95ff] disabled:opacity-40 text-white text-[12px] font-semibold flex items-center gap-1.5 shadow-[0_2px_14px_rgba(94,123,255,0.35)] transition cursor-pointer disabled:cursor-not-allowed"
+          className="h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-lg bg-[#6b86ff] hover:bg-[#7d95ff] disabled:opacity-40 text-white text-[11px] sm:text-[12px] font-semibold flex items-center gap-1 sm:gap-1.5 shadow-[0_2px_14px_rgba(94,123,255,0.35)] transition cursor-pointer disabled:cursor-not-allowed"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Ekspor</span>

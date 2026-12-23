@@ -1,3 +1,12 @@
+import {
+  Film,
+  Layers,
+  Palette,
+  Sliders,
+  Type,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { AutoDirectorModal } from './components/AutoDirectorModal.tsx';
@@ -112,6 +121,7 @@ export function App() {
   const [mainTab, setMainTab] = useState<MainMenuTab>('teks');
   const [textSubTab, setTextSubTab] = useState<TextSubTab>('template');
   const [inspectorMode, setInspectorMode] = useState<'style' | 'color'>('color');
+  const [mobileSheet, setMobileSheet] = useState<null | 'footage' | 'teks' | 'visual' | 'suara' | 'style' | 'color'>(null);
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1400,8 +1410,381 @@ export function App() {
     if (next) seekTo(next.start);
   };
 
+  const menuPanelEl = (
+    <MenuPanel
+      mainTab={mainTab}
+      onMainTabChange={setMainTab}
+      textSubTab={textSubTab}
+      onTextSubTabChange={setTextSubTab}
+      video={project.video}
+      videosLibrary={videosLibrary}
+      onSelectVideo={loadVideoIntoProject}
+      onUploadVideo={handleUploadVideo}
+      uploadingVideo={uploadingVideo}
+      clipper={project.clipper}
+      onChangeClipper={(patch) =>
+        setProject((p) => ({ ...p, clipper: { ...p.clipper, ...patch } }))
+      }
+      detectedSilences={detectedSilences}
+      proposedClipsCount={proposedClips.length}
+      savedSeconds={savedSeconds}
+      detectingSilence={detectingSilence}
+      onDetectSilence={handleDetectSilence}
+      onApplyAutoClipper={handleApplyAutoClipper}
+      onResetFullVideo={handleResetFullVideo}
+      whisperAvailable={whisperStatus.available}
+      whisperModelName={whisperStatus.modelName}
+      transcribing={transcribing}
+      onGenerateCaptions={handleGenerateCaptions}
+      captions={project.captions}
+      selectedCueId={selectedCueId}
+      onSelectCue={(id, t) => {
+        setSelectedCueId(id);
+        setSelectedClipId(null);
+        setSelectedSfxId(null);
+        if (t !== undefined) seekTo(t);
+      }}
+      onAddManualCue={handleAddManualCue}
+      onDeleteCue={(id) =>
+        commitProject((p) => ({ ...p, captions: p.captions.filter((c) => c.id !== id) }))
+      }
+      onCutCueFromVideo={handleCutCueFromVideo}
+      onCutAllFillers={handleCutAllFillers}
+      onUpdateCueWord={handleUpdateCueWord}
+      onToggleWordHighlight={handleToggleWordHighlight}
+      onReplaceAllText={handleReplaceAllText}
+      onClearAllCaptions={() =>
+        commitProject((p) => ({ ...p, captions: [], sfxEvents: [] }))
+      }
+      templates={BUILTIN_TEMPLATES}
+      customPresets={customPresets}
+      activeTemplateId={project.activeTemplateId}
+      captionStyle={project.captionStyle}
+      onApplyTemplate={(tpl) => {
+        handleApplyTemplate(tpl);
+        setInspectorMode('style');
+      }}
+      onChangeCaptionStyle={(patch) =>
+        setProject((p) => ({ ...p, captionStyle: { ...p.captionStyle, ...patch } }))
+      }
+      onSaveCustomPreset={handleSaveCustomPreset}
+      onDeleteCustomPreset={handleDeleteCustomPreset}
+      customFonts={customFonts}
+      onUploadFont={async (file) => {
+        try {
+          const font = await uploadCustomFontApi(file);
+          await registerLoadedFont(font);
+          setCustomFonts((prev) => [...prev.filter((x) => x.filename !== font.filename), font]);
+          showNotice(`Font "${font.name}" siap dipakai!`, 'ok');
+        } catch (err) {
+          showNotice((err as Error).message, 'err');
+        }
+      }}
+      camera={project.camera}
+      onChangeCamera={(patch) =>
+        setProject((p) => ({ ...p, camera: { ...p.camera, ...patch } }))
+      }
+      onAddCameraKeyframeAtPlayhead={() => handleAddCameraKeyframeAt(currentTime)}
+      onAddCameraShotPreset={handleAddCameraShotPreset}
+      onClearCameraKeyframes={() => {
+        commitProject((p) => ({ ...p, camera: { ...p.camera, keyframes: [] } }));
+        setSelectedKeyframeId(null);
+      }}
+      onSelectCameraKeyframe={(id, t) => {
+        setSelectedKeyframeId(id);
+        setSelectedOverlayId(null);
+        setSelectedClipId(null);
+        setSelectedCueId(null);
+        setSelectedSfxId(null);
+        seekTo(t);
+      }}
+      overlayImages={overlayImages}
+      onAddMotionGraphic={handleAddMotionGraphic}
+      onAddOverlayImage={handleAddOverlayImage}
+      onUploadOverlayImage={async (file) => {
+        try {
+          const img = await uploadOverlayImageApi(file);
+          setOverlayImages((prev) => [...prev.filter((x) => x.filename !== img.filename), img]);
+          showNotice(`Gambar "${img.label}" siap dipakai di Overlay!`, 'ok');
+        } catch (err) {
+          showNotice((err as Error).message, 'err');
+        }
+      }}
+      onOpenAutoDirector={handleOpenAutoDirector}
+      sfxAssets={sfxAssets}
+      sfxEvents={project.sfxEvents}
+      bgmAssets={bgmAssets}
+      autoSfx={project.autoSfx}
+      onChangeAutoSfx={(patch) =>
+        setProject((p) => ({ ...p, autoSfx: { ...p.autoSfx, ...patch } }))
+      }
+      onRegenerateAutoSfx={handleRegenerateAutoSfx}
+      onSetCueSfx={handleSetCueSfx}
+      onClearAllSfxEvents={handleClearAllSfxEvents}
+      onAddSfxAtPlayhead={handleAddSfxAtPlayhead}
+      onUploadSfx={async (file) => {
+        try {
+          const updated = await uploadSfxApi(file);
+          setSfxAssets(updated);
+          showNotice(`SFX "${file.name}" berhasil ditambahkan.`, 'ok');
+        } catch (err) {
+          showNotice((err as Error).message, 'err');
+        }
+      }}
+      onAddBgmToTimeline={handleAddBgmToTimeline}
+      onUploadBgm={async (file) => {
+        try {
+          const bgm = await uploadBgmApi(file);
+          setBgmAssets((prev) => [...prev.filter((x) => x.filename !== bgm.filename), bgm]);
+          showNotice(`BGM "${bgm.label}" berhasil diupload.`, 'ok');
+        } catch (err) {
+          showNotice((err as Error).message, 'err');
+        }
+      }}
+      exportsList={exportsList}
+      onOpenExport={() => {
+        if (IS_STATIC_DEMO) setDemoModal({ open: true, reason: 'export' });
+        else setExportOpen(true);
+      }}
+      onRefreshExports={() => listExportsApi().then(setExportsList).catch(() => {})}
+    />
+  );
+
+  const previewPanelEl = (
+    <PreviewPanel
+      video={project.video}
+      videoARef={videoARef}
+      videoBRef={videoBRef}
+      activeVideoSlot={activeVideoSlot}
+      currentTime={currentTime}
+      totalDuration={totalDuration}
+      isPlaying={isPlaying}
+      onTogglePlay={togglePlay}
+      onSeek={seekTo}
+      onPrevCue={handlePrevCue}
+      onNextCue={handleNextCue}
+      captions={captionsVisible ? project.captions : []}
+      overlays={visibleOverlays}
+      captionStyle={project.captionStyle}
+      colorGrade={project.colorGrade}
+      camera={project.camera}
+      activeClipZoom={currentSpan?.span.clip.zoom || 1}
+      isKeyframeSelected={Boolean(activeKeyframe)}
+      onInteractiveCameraChange={(patch) => {
+        if (!selectedKeyframeId) return;
+        setProject((p) => ({
+          ...p,
+          camera: {
+            ...p.camera,
+            keyframes: p.camera.keyframes.map((k) =>
+              k.id === selectedKeyframeId ? { ...k, ...patch } : k
+            ),
+          },
+        }));
+      }}
+      showSafeZone={showSafeZone}
+      onToggleSafeZone={() => setShowSafeZone((s) => !s)}
+      onUploadClick={() => hiddenFileRef.current?.click()}
+    />
+  );
+
+  const inspectorPanelEl = (
+    <InspectorPanel
+      activeSubMode={inspectorMode}
+      onSubModeChange={setInspectorMode}
+      captionStyle={project.captionStyle}
+      onChangeCaptionStyle={(patch) =>
+        setProject((p) => ({ ...p, captionStyle: { ...p.captionStyle, ...patch } }))
+      }
+      colorGrade={project.colorGrade}
+      onChangeColorGrade={(patch) =>
+        setProject((p) => ({ ...p, colorGrade: { ...p.colorGrade, ...patch } }))
+      }
+      selectedClip={activeClip}
+      onUpdateClip={(clipId, patch) =>
+        setProject((p) => ({
+          ...p,
+          clips: p.clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)),
+        }))
+      }
+      onDeleteClip={handleDeleteClip}
+      selectedSfx={activeSfx}
+      onUpdateSfx={(id, patch) =>
+        setProject((p) => ({
+          ...p,
+          sfxEvents: p.sfxEvents.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        }))
+      }
+      onDeleteSfx={(id) => {
+        commitProject((p) => ({ ...p, sfxEvents: p.sfxEvents.filter((s) => s.id !== id) }));
+        setSelectedSfxId(null);
+      }}
+      selectedOverlay={activeOverlay}
+      onUpdateOverlay={(id, patch) =>
+        setProject((p) => ({
+          ...p,
+          overlays: p.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)),
+        }))
+      }
+      onDeleteOverlay={(id) => {
+        commitProject((p) => ({ ...p, overlays: p.overlays.filter((o) => o.id !== id) }));
+        setSelectedOverlayId(null);
+      }}
+      selectedKeyframe={activeKeyframe}
+      onUpdateKeyframe={(id, patch) =>
+        setProject((p) => ({
+          ...p,
+          camera: {
+            ...p.camera,
+            keyframes: p.camera.keyframes.map((k) => (k.id === id ? { ...k, ...patch } : k)),
+          },
+        }))
+      }
+      onDeleteKeyframe={(id) => {
+        commitProject((p) => ({
+          ...p,
+          camera: {
+            ...p.camera,
+            keyframes: p.camera.keyframes.filter((k) => k.id !== id),
+          },
+        }));
+        setSelectedKeyframeId(null);
+      }}
+    />
+  );
+
+  const timelinePanelEl = (
+    <TimelinePanel
+      video={project.video}
+      clips={project.clips}
+      captions={project.captions}
+      overlays={project.overlays}
+      cameraKeyframes={project.camera.keyframes}
+      sfxEvents={project.sfxEvents}
+      audioClips={project.audioClips}
+      currentTime={currentTime}
+      totalDuration={totalDuration}
+      isPlaying={isPlaying}
+      onSeek={seekTo}
+      selectedClipId={selectedClipId}
+      onSelectClip={(id) => {
+        setSelectedClipId(id);
+        setSelectedCueId(null);
+        setSelectedOverlayId(null);
+        setSelectedKeyframeId(null);
+        setSelectedSfxId(null);
+      }}
+      selectedCueId={selectedCueId}
+      onSelectCue={(id) => {
+        setSelectedCueId(id);
+        setSelectedClipId(null);
+        setSelectedOverlayId(null);
+        setSelectedKeyframeId(null);
+        setSelectedSfxId(null);
+      }}
+      selectedOverlayId={selectedOverlayId}
+      onSelectOverlay={(id) => {
+        setSelectedOverlayId(id);
+        setSelectedClipId(null);
+        setSelectedCueId(null);
+        setSelectedKeyframeId(null);
+        setSelectedSfxId(null);
+      }}
+      selectedKeyframeId={selectedKeyframeId}
+      onSelectKeyframe={(id) => {
+        setSelectedKeyframeId(id);
+        setSelectedClipId(null);
+        setSelectedCueId(null);
+        setSelectedOverlayId(null);
+        setSelectedSfxId(null);
+      }}
+      selectedSfxId={selectedSfxId}
+      onSelectSfx={(id) => {
+        setSelectedSfxId(id);
+        setSelectedClipId(null);
+        setSelectedCueId(null);
+        setSelectedOverlayId(null);
+        setSelectedKeyframeId(null);
+      }}
+      onSplitAtPlayhead={handleSplitAtPlayhead}
+      onDeleteSelected={handleDeleteSelected}
+      onAddCaptionAtPlayhead={handleAddManualCue}
+      onOpenClipper={() => {
+        setMainTab('footage');
+        setProject((p) => ({ ...p, clipper: { ...p.clipper, mode: 'auto' } }));
+        setMobileSheet('footage');
+      }}
+      onOpenAutoCaption={() => {
+        setMainTab('teks');
+        setTextSubTab('caption');
+        setMobileSheet('teks');
+      }}
+      onTrimClip={handleTrimClip}
+      onMoveCue={handleMoveCue}
+      onMoveOverlay={(id, t) =>
+        setProject((p) => ({
+          ...p,
+          overlays: p.overlays.map((o) => (o.id === id ? { ...o, start: t } : o)),
+        }))
+      }
+      onResizeOverlay={(id, d) =>
+        setProject((p) => ({
+          ...p,
+          overlays: p.overlays.map((o) =>
+            o.id === id ? { ...o, duration: Math.max(0.5, Math.round((o.duration + d) * 100) / 100) } : o
+          ),
+        }))
+      }
+      onMoveKeyframe={(id, t) =>
+        setProject((p) => ({
+          ...p,
+          camera: {
+            ...p.camera,
+            keyframes: p.camera.keyframes.map((k) => (k.id === id ? { ...k, time: t } : k)),
+          },
+        }))
+      }
+      onDoubleClickCameraTrack={handleAddCameraKeyframeAt}
+      onMoveSfx={(id, t) =>
+        setProject((p) => ({
+          ...p,
+          sfxEvents: p.sfxEvents.map((s) => (s.id === id ? { ...s, start: t } : s)),
+        }))
+      }
+      onMoveAudioClip={(id, t) =>
+        setProject((p) => ({
+          ...p,
+          audioClips: p.audioClips.map((a) => (a.id === id ? { ...a, start: t } : a)),
+        }))
+      }
+      captionsVisible={captionsVisible}
+      onToggleCaptionsVisible={() => setCaptionsVisible((v) => !v)}
+      overlay1Visible={overlay1Visible}
+      onToggleOverlay1Visible={() => setOverlay1Visible((v) => !v)}
+      overlay2Visible={overlay2Visible}
+      onToggleOverlay2Visible={() => setOverlay2Visible((v) => !v)}
+      sfxMuted={sfxMuted}
+      onToggleSfxMuted={() => setSfxMuted((m) => !m)}
+      bgmMuted={bgmMuted}
+      onToggleBgmMuted={() => setBgmMuted((m) => !m)}
+    />
+  );
+
+  const handleMobileTabClick = (tab: 'footage' | 'teks' | 'visual' | 'suara' | 'style' | 'color') => {
+    if (mobileSheet === tab) {
+      setMobileSheet(null);
+      return;
+    }
+    if (tab === 'style' || tab === 'color') {
+      setInspectorMode(tab);
+    } else {
+      setMainTab(tab);
+    }
+    setMobileSheet(tab);
+  };
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#080a0f] text-[#eaf0fb] overflow-hidden">
+    <div className="h-dvh w-screen flex flex-col bg-[#080a0f] text-[#eaf0fb] overflow-hidden">
       {/* Hidden quick video upload */}
       <input
         ref={hiddenFileRef}
@@ -1459,369 +1842,80 @@ export function App() {
         </div>
       )}
 
-      {/* Upper 3-Column Studio Workspace (CapCut / Premiere Pro layout: Menu | Preview | Pengaturan) */}
-      <main className="flex-1 min-h-0 flex flex-col gap-2 p-2 overflow-hidden">
+      {/* DESKTOP STUDIO LAYOUT (>= 1024px) — CapCut / Premiere Pro 4-panel */}
+      <main className="hidden lg:flex flex-1 min-h-0 flex-col gap-2 p-2 overflow-hidden">
         <div className="flex-1 min-h-0 grid grid-cols-12 gap-2">
-          {/* Left: Menu Panel */}
-          <div className="col-span-4 min-w-0 min-h-0 h-full">
-            <MenuPanel
-              mainTab={mainTab}
-              onMainTabChange={setMainTab}
-              textSubTab={textSubTab}
-              onTextSubTabChange={setTextSubTab}
-              video={project.video}
-              videosLibrary={videosLibrary}
-              onSelectVideo={loadVideoIntoProject}
-              onUploadVideo={handleUploadVideo}
-              uploadingVideo={uploadingVideo}
-              clipper={project.clipper}
-              onChangeClipper={(patch) =>
-                setProject((p) => ({ ...p, clipper: { ...p.clipper, ...patch } }))
-              }
-              detectedSilences={detectedSilences}
-              proposedClipsCount={proposedClips.length}
-              savedSeconds={savedSeconds}
-              detectingSilence={detectingSilence}
-              onDetectSilence={handleDetectSilence}
-              onApplyAutoClipper={handleApplyAutoClipper}
-              onResetFullVideo={handleResetFullVideo}
-              whisperAvailable={whisperStatus.available}
-              whisperModelName={whisperStatus.modelName}
-              transcribing={transcribing}
-              onGenerateCaptions={handleGenerateCaptions}
-              captions={project.captions}
-              selectedCueId={selectedCueId}
-              onSelectCue={(id, t) => {
-                setSelectedCueId(id);
-                setSelectedClipId(null);
-                setSelectedSfxId(null);
-                if (t !== undefined) seekTo(t);
-              }}
-              onAddManualCue={handleAddManualCue}
-              onDeleteCue={(id) =>
-                commitProject((p) => ({ ...p, captions: p.captions.filter((c) => c.id !== id) }))
-              }
-              onCutCueFromVideo={handleCutCueFromVideo}
-              onCutAllFillers={handleCutAllFillers}
-              onUpdateCueWord={handleUpdateCueWord}
-              onToggleWordHighlight={handleToggleWordHighlight}
-              onReplaceAllText={handleReplaceAllText}
-              onClearAllCaptions={() =>
-                commitProject((p) => ({ ...p, captions: [], sfxEvents: [] }))
-              }
-              templates={BUILTIN_TEMPLATES}
-              customPresets={customPresets}
-              activeTemplateId={project.activeTemplateId}
-              captionStyle={project.captionStyle}
-              onApplyTemplate={(tpl) => {
-                handleApplyTemplate(tpl);
-                setInspectorMode('style');
-              }}
-              onChangeCaptionStyle={(patch) =>
-                setProject((p) => ({ ...p, captionStyle: { ...p.captionStyle, ...patch } }))
-              }
-              onSaveCustomPreset={handleSaveCustomPreset}
-              onDeleteCustomPreset={handleDeleteCustomPreset}
-              customFonts={customFonts}
-              onUploadFont={async (file) => {
-                try {
-                  const font = await uploadCustomFontApi(file);
-                  await registerLoadedFont(font);
-                  setCustomFonts((prev) => [...prev.filter((x) => x.filename !== font.filename), font]);
-                  showNotice(`Font "${font.name}" siap dipakai!`, 'ok');
-                } catch (err) {
-                  showNotice((err as Error).message, 'err');
-                }
-              }}
-              camera={project.camera}
-              onChangeCamera={(patch) =>
-                setProject((p) => ({ ...p, camera: { ...p.camera, ...patch } }))
-              }
-              onAddCameraKeyframeAtPlayhead={() => handleAddCameraKeyframeAt(currentTime)}
-              onAddCameraShotPreset={handleAddCameraShotPreset}
-              onClearCameraKeyframes={() => {
-                commitProject((p) => ({ ...p, camera: { ...p.camera, keyframes: [] } }));
-                setSelectedKeyframeId(null);
-              }}
-              onSelectCameraKeyframe={(id, t) => {
-                setSelectedKeyframeId(id);
-                setSelectedOverlayId(null);
-                setSelectedClipId(null);
-                setSelectedCueId(null);
-                setSelectedSfxId(null);
-                seekTo(t);
-              }}
-              overlayImages={overlayImages}
-              onAddMotionGraphic={handleAddMotionGraphic}
-              onAddOverlayImage={handleAddOverlayImage}
-              onUploadOverlayImage={async (file) => {
-                try {
-                  const img = await uploadOverlayImageApi(file);
-                  setOverlayImages((prev) => [...prev.filter((x) => x.filename !== img.filename), img]);
-                  showNotice(`Gambar "${img.label}" siap dipakai di Overlay!`, 'ok');
-                } catch (err) {
-                  showNotice((err as Error).message, 'err');
-                }
-              }}
-              onOpenAutoDirector={handleOpenAutoDirector}
-              sfxAssets={sfxAssets}
-              sfxEvents={project.sfxEvents}
-              bgmAssets={bgmAssets}
-              autoSfx={project.autoSfx}
-              onChangeAutoSfx={(patch) =>
-                setProject((p) => ({ ...p, autoSfx: { ...p.autoSfx, ...patch } }))
-              }
-              onRegenerateAutoSfx={handleRegenerateAutoSfx}
-              onSetCueSfx={handleSetCueSfx}
-              onClearAllSfxEvents={handleClearAllSfxEvents}
-              onAddSfxAtPlayhead={handleAddSfxAtPlayhead}
-              onUploadSfx={async (file) => {
-                try {
-                  const updated = await uploadSfxApi(file);
-                  setSfxAssets(updated);
-                  showNotice(`SFX "${file.name}" berhasil ditambahkan.`, 'ok');
-                } catch (err) {
-                  showNotice((err as Error).message, 'err');
-                }
-              }}
-              onAddBgmToTimeline={handleAddBgmToTimeline}
-              onUploadBgm={async (file) => {
-                try {
-                  const bgm = await uploadBgmApi(file);
-                  setBgmAssets((prev) => [...prev.filter((x) => x.filename !== bgm.filename), bgm]);
-                  showNotice(`BGM "${bgm.label}" berhasil diupload.`, 'ok');
-                } catch (err) {
-                  showNotice((err as Error).message, 'err');
-                }
-              }}
-              exportsList={exportsList}
-              onOpenExport={() => setExportOpen(true)}
-              onRefreshExports={() => listExportsApi().then(setExportsList).catch(() => {})}
-            />
-          </div>
-
-          {/* Center: 9:16 Preview Panel (CapCut / Premiere style) */}
-          <div className="col-span-5 min-w-0 min-h-0 h-full">
-            <PreviewPanel
-              video={project.video}
-              videoARef={videoARef}
-              videoBRef={videoBRef}
-              activeVideoSlot={activeVideoSlot}
-              currentTime={currentTime}
-              totalDuration={totalDuration}
-              isPlaying={isPlaying}
-              onTogglePlay={togglePlay}
-              onSeek={seekTo}
-              onPrevCue={handlePrevCue}
-              onNextCue={handleNextCue}
-              captions={captionsVisible ? project.captions : []}
-              overlays={visibleOverlays}
-              captionStyle={project.captionStyle}
-              colorGrade={project.colorGrade}
-              camera={project.camera}
-              activeClipZoom={currentSpan?.span.clip.zoom || 1}
-              isKeyframeSelected={Boolean(activeKeyframe)}
-              onInteractiveCameraChange={(patch) => {
-                if (!selectedKeyframeId) return;
-                setProject((p) => ({
-                  ...p,
-                  camera: {
-                    ...p.camera,
-                    keyframes: p.camera.keyframes.map((k) =>
-                      k.id === selectedKeyframeId ? { ...k, ...patch } : k
-                    ),
-                  },
-                }));
-              }}
-              showSafeZone={showSafeZone}
-              onToggleSafeZone={() => setShowSafeZone((s) => !s)}
-              onUploadClick={() => hiddenFileRef.current?.click()}
-            />
-          </div>
-
-          {/* Right: Pengaturan (Inspector: Style / Kurva) */}
-          <div className="col-span-3 min-w-0 min-h-0 h-full">
-            <InspectorPanel
-              activeSubMode={inspectorMode}
-              onSubModeChange={setInspectorMode}
-              captionStyle={project.captionStyle}
-              onChangeCaptionStyle={(patch) =>
-                setProject((p) => ({ ...p, captionStyle: { ...p.captionStyle, ...patch } }))
-              }
-              colorGrade={project.colorGrade}
-              onChangeColorGrade={(patch) =>
-                setProject((p) => ({ ...p, colorGrade: { ...p.colorGrade, ...patch } }))
-              }
-              selectedClip={activeClip}
-              onUpdateClip={(clipId, patch) =>
-                setProject((p) => ({
-                  ...p,
-                  clips: p.clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)),
-                }))
-              }
-              onDeleteClip={handleDeleteClip}
-              selectedSfx={activeSfx}
-              onUpdateSfx={(id, patch) =>
-                setProject((p) => ({
-                  ...p,
-                  sfxEvents: p.sfxEvents.map((s) => (s.id === id ? { ...s, ...patch } : s)),
-                }))
-              }
-              onDeleteSfx={(id) => {
-                commitProject((p) => ({ ...p, sfxEvents: p.sfxEvents.filter((s) => s.id !== id) }));
-                setSelectedSfxId(null);
-              }}
-              selectedOverlay={activeOverlay}
-              onUpdateOverlay={(id, patch) =>
-                setProject((p) => ({
-                  ...p,
-                  overlays: p.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)),
-                }))
-              }
-              onDeleteOverlay={(id) => {
-                commitProject((p) => ({ ...p, overlays: p.overlays.filter((o) => o.id !== id) }));
-                setSelectedOverlayId(null);
-              }}
-              selectedKeyframe={activeKeyframe}
-              onUpdateKeyframe={(id, patch) =>
-                setProject((p) => ({
-                  ...p,
-                  camera: {
-                    ...p.camera,
-                    keyframes: p.camera.keyframes.map((k) => (k.id === id ? { ...k, ...patch } : k)),
-                  },
-                }))
-              }
-              onDeleteKeyframe={(id) => {
-                commitProject((p) => ({
-                  ...p,
-                  camera: {
-                    ...p.camera,
-                    keyframes: p.camera.keyframes.filter((k) => k.id !== id),
-                  },
-                }));
-                setSelectedKeyframeId(null);
-              }}
-            />
-          </div>
+          <div className="col-span-4 min-w-0 min-h-0 h-full">{menuPanelEl}</div>
+          <div className="col-span-5 min-w-0 min-h-0 h-full">{previewPanelEl}</div>
+          <div className="col-span-3 min-w-0 min-h-0 h-full">{inspectorPanelEl}</div>
         </div>
-
-        {/* Bottom: Multi-Track Timeline */}
-        <div className="h-[304px] shrink-0">
-          <TimelinePanel
-            video={project.video}
-            clips={project.clips}
-            captions={project.captions}
-            overlays={project.overlays}
-            cameraKeyframes={project.camera.keyframes}
-            sfxEvents={project.sfxEvents}
-            audioClips={project.audioClips}
-            currentTime={currentTime}
-            totalDuration={totalDuration}
-            isPlaying={isPlaying}
-            onSeek={seekTo}
-            selectedClipId={selectedClipId}
-            onSelectClip={(id) => {
-              setSelectedClipId(id);
-              setSelectedCueId(null);
-              setSelectedOverlayId(null);
-              setSelectedKeyframeId(null);
-              setSelectedSfxId(null);
-            }}
-            selectedCueId={selectedCueId}
-            onSelectCue={(id) => {
-              setSelectedCueId(id);
-              setSelectedClipId(null);
-              setSelectedOverlayId(null);
-              setSelectedKeyframeId(null);
-              setSelectedSfxId(null);
-            }}
-            selectedOverlayId={selectedOverlayId}
-            onSelectOverlay={(id) => {
-              setSelectedOverlayId(id);
-              setSelectedClipId(null);
-              setSelectedCueId(null);
-              setSelectedKeyframeId(null);
-              setSelectedSfxId(null);
-            }}
-            selectedKeyframeId={selectedKeyframeId}
-            onSelectKeyframe={(id) => {
-              setSelectedKeyframeId(id);
-              setSelectedClipId(null);
-              setSelectedCueId(null);
-              setSelectedOverlayId(null);
-              setSelectedSfxId(null);
-            }}
-            selectedSfxId={selectedSfxId}
-            onSelectSfx={(id) => {
-              setSelectedSfxId(id);
-              setSelectedClipId(null);
-              setSelectedCueId(null);
-              setSelectedOverlayId(null);
-              setSelectedKeyframeId(null);
-            }}
-            onSplitAtPlayhead={handleSplitAtPlayhead}
-            onDeleteSelected={handleDeleteSelected}
-            onAddCaptionAtPlayhead={handleAddManualCue}
-            onOpenClipper={() => {
-              setMainTab('footage');
-              setProject((p) => ({ ...p, clipper: { ...p.clipper, mode: 'auto' } }));
-            }}
-            onOpenAutoCaption={() => {
-              setMainTab('teks');
-              setTextSubTab('caption');
-            }}
-            onTrimClip={handleTrimClip}
-            onMoveCue={handleMoveCue}
-            onMoveOverlay={(id, t) =>
-              setProject((p) => ({
-                ...p,
-                overlays: p.overlays.map((o) => (o.id === id ? { ...o, start: t } : o)),
-              }))
-            }
-            onResizeOverlay={(id, d) =>
-              setProject((p) => ({
-                ...p,
-                overlays: p.overlays.map((o) =>
-                  o.id === id ? { ...o, duration: Math.max(0.5, Math.round((o.duration + d) * 100) / 100) } : o
-                ),
-              }))
-            }
-            onMoveKeyframe={(id, t) =>
-              setProject((p) => ({
-                ...p,
-                camera: {
-                  ...p.camera,
-                  keyframes: p.camera.keyframes.map((k) => (k.id === id ? { ...k, time: t } : k)),
-                },
-              }))
-            }
-            onDoubleClickCameraTrack={handleAddCameraKeyframeAt}
-            onMoveSfx={(id, t) =>
-              setProject((p) => ({
-                ...p,
-                sfxEvents: p.sfxEvents.map((s) => (s.id === id ? { ...s, start: t } : s)),
-              }))
-            }
-            onMoveAudioClip={(id, t) =>
-              setProject((p) => ({
-                ...p,
-                audioClips: p.audioClips.map((a) => (a.id === id ? { ...a, start: t } : a)),
-              }))
-            }
-            captionsVisible={captionsVisible}
-            onToggleCaptionsVisible={() => setCaptionsVisible((v) => !v)}
-            overlay1Visible={overlay1Visible}
-            onToggleOverlay1Visible={() => setOverlay1Visible((v) => !v)}
-            overlay2Visible={overlay2Visible}
-            onToggleOverlay2Visible={() => setOverlay2Visible((v) => !v)}
-            sfxMuted={sfxMuted}
-            onToggleSfxMuted={() => setSfxMuted((m) => !m)}
-            bgmMuted={bgmMuted}
-            onToggleBgmMuted={() => setBgmMuted((m) => !m)}
-          />
-        </div>
+        <div className="h-[304px] shrink-0">{timelinePanelEl}</div>
       </main>
+
+      {/* MOBILE / TABLET STUDIO LAYOUT (< 1024px) — CapCut Mobile Style! */}
+      <div className="flex lg:hidden flex-1 min-h-0 flex-col overflow-hidden relative">
+        {/* Big Centered 9:16 Preview Stage */}
+        <div className="flex-1 min-h-0 p-1.5 pb-0 overflow-hidden">{previewPanelEl}</div>
+
+        {/* Compact Timeline Strip OR Active Bottom Sheet Drawer */}
+        {mobileSheet ? (
+          <div className="h-[46%] max-h-[420px] min-h-[250px] shrink-0 flex flex-col px-1.5 pt-1.5 pb-1 bg-[#080a0f]">
+            <div className="flex items-center justify-between px-2.5 py-1 bg-[#121625] border border-b-0 border-[#262d45] rounded-t-xl">
+              <span className="text-[11px] font-semibold text-white capitalize">
+                {mobileSheet === 'style'
+                  ? 'Gaya & Motion'
+                  : mobileSheet === 'color'
+                    ? 'Kurva & HSL Warna'
+                    : mobileSheet}
+              </span>
+              <button
+                onClick={() => setMobileSheet(null)}
+                className="flex items-center gap-1 text-[10.5px] font-medium text-[#9cb0ff] px-2 py-0.5 rounded bg-[#1b223a] cursor-pointer"
+              >
+                <X className="w-3 h-3" /> Tutup
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden rounded-b-xl">
+              {mobileSheet === 'style' || mobileSheet === 'color'
+                ? inspectorPanelEl
+                : menuPanelEl}
+            </div>
+          </div>
+        ) : (
+          <div className="h-[196px] shrink-0 p-1.5 pb-1 overflow-hidden">
+            {timelinePanelEl}
+          </div>
+        )}
+
+        {/* CapCut Mobile Bottom Tab Bar */}
+        <nav className="shrink-0 bg-[#0c0f18] border-t border-[#1f2438] grid grid-cols-6 pt-1.5 pb-1.5 rk-safe-bottom z-20">
+          {(
+            [
+              { id: 'footage', label: 'Footage', icon: Film },
+              { id: 'teks', label: 'Teks', icon: Type },
+              { id: 'visual', label: 'Visual', icon: Layers },
+              { id: 'suara', label: 'Suara', icon: Volume2 },
+              { id: 'style', label: 'Gaya', icon: Sliders },
+              { id: 'color', label: 'Kurva', icon: Palette },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = mobileSheet === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleMobileTabClick(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 py-1 text-[9.5px] font-medium transition cursor-pointer ${
+                  active ? 'text-[#8ea4ff]' : 'text-[#8590b0]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} project={project} />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

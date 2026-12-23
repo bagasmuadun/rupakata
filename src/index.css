@@ -94,3 +94,15 @@ input[type="range"].rk-slider::-webkit-slider-thumb:hover {
   color: #7e88a6;
   letter-spacing: 0.02em;
 }
+
+.rk-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.rk-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.rk-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

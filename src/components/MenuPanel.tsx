@@ -451,7 +451,7 @@ export function MenuPanel(props: MenuPanelProps) {
         {/* TEKS TAB: Left sub-rail + content */}
         {mainTab === 'teks' && (
           <>
-            <nav className="w-[66px] shrink-0 border-r border-[#1e2438] bg-[#0d1019] py-2 flex flex-col items-center gap-1">
+            <nav className="w-[54px] sm:w-[66px] shrink-0 border-r border-[#1e2438] bg-[#0d1019] py-2 flex flex-col items-center gap-1">
               {(
                 [
                   { id: 'caption', label: 'Caption', icon: Subtitles },
@@ -467,7 +467,7 @@ export function MenuPanel(props: MenuPanelProps) {
                   <button
                     key={sub.id}
                     onClick={() => onTextSubTabChange(sub.id)}
-                    className={`w-[54px] py-2 rounded-lg flex flex-col items-center gap-1 text-[9.5px] font-medium transition cursor-pointer ${
+                    className={`w-[46px] sm:w-[54px] py-2 rounded-lg flex flex-col items-center gap-1 text-[9px] sm:text-[9.5px] font-medium transition cursor-pointer ${
                       active
                         ? 'bg-[#1b223a] text-[#8ea4ff] border border-[#2f3b63]'
                         : 'text-[#7f89a8] hover:text-white hover:bg-[#141827] border border-transparent'
