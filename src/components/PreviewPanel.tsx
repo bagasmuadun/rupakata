@@ -94,17 +94,33 @@ export function PreviewPanel({
     [video, captionStyle.behindSubject, overlays]
   );
 
+  const activeCue = useMemo(
+    () => getActiveCueAtTime(captions, currentTime),
+    [captions, currentTime]
+  );
+
+  // Only show/composite AI cutout + synced bg plate when a behind-subject layer is actually visible NOW!
+  const hasBehindNow = useMemo(() => {
+    if (!video) return false;
+    if (captionStyle.behindSubject && activeCue) return true;
+    return overlays.some(
+      (o) => o.behindSubject && currentTime >= o.start - 0.05 && currentTime <= o.start + o.duration + 0.05
+    );
+  }, [video, captionStyle.behindSubject, activeCue, overlays, currentTime]);
+
+  const hasBehindNowRef = useRef(hasBehindNow);
+  hasBehindNowRef.current = hasBehindNow;
+  const depthFeatherRef = useRef(captionStyle.depthFeather ?? 3);
+  depthFeatherRef.current = captionStyle.depthFeather ?? 3;
+  const activeSlotRef = useRef(activeVideoSlot);
+  activeSlotRef.current = activeVideoSlot;
+
   // Lazy-load AI Person Segmenter ONLY when user toggles "Di Belakang Subjek" ON!
   useEffect(() => {
     if (hasBehindLayer && segStatus === 'idle') {
       personSegmenter.ensureLoaded().catch(() => {});
     }
   }, [hasBehindLayer, segStatus]);
-
-  const activeCue = useMemo(
-    () => getActiveCueAtTime(captions, currentTime),
-    [captions, currentTime]
-  );
 
   // Compute CSS preview filter approximating FFmpeg color grading
   const videoFilter = useMemo(() => {
@@ -248,15 +264,16 @@ export function PreviewPanel({
     }
   }, [frontOverlays, behindOverlays, currentTime]);
 
-  // Run real-time AI Person Cutout (head, hair & body mask) whenever behind-subject depth is active!
+  // Live AI Person Cutout loop during PLAYBACK (decoupled from currentTime so React never stalls rAF!)
   useEffect(() => {
+    if (!isPlaying) return;
     const cutoutCanvas = personCutoutCanvasRef.current;
     const bgPlateCanvas = bgPlateCanvasRef.current;
     if (!cutoutCanvas) return;
     const ctx = cutoutCanvas.getContext('2d');
     const bgCtx = bgPlateCanvas ? bgPlateCanvas.getContext('2d') : null;
     if (!ctx) return;
-    const w = 360; // fast crisp cutout res scaled smoothly to preview
+    const w = 360;
     const h = 640;
     if (cutoutCanvas.width !== w || cutoutCanvas.height !== h) {
       cutoutCanvas.width = w;
@@ -274,36 +291,82 @@ export function PreviewPanel({
     }
 
     let raf = 0;
+    let lastPassMs = 0;
+    let cancelled = false;
+    const minIntervalMs = 50; // ~20fps smooth AI mask so native video & UI stay butter-smooth!
+
+    const loop = (now: number) => {
+      if (cancelled) return;
+      if (hasBehindNowRef.current && now - lastPassMs >= minIntervalMs) {
+        const activeVid = activeSlotRef.current === 0 ? videoARef.current : videoBRef.current;
+        if (activeVid && activeVid.readyState >= 2 && !activeVid.seeking) {
+          lastPassMs = now;
+          personSegmenter.renderCutout(ctx, activeVid, w, h, {
+            featherPx: depthFeatherRef.current,
+            threshold: 0.48,
+            bgCtx,
+          });
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelled = true;
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [hasBehindLayer, segStatus, isPlaying, videoARef, videoBRef]);
+
+  // Single-shot AI Person Cutout pass when PAUSED / scrubbing timeline
+  useEffect(() => {
+    if (isPlaying) return;
+    const cutoutCanvas = personCutoutCanvasRef.current;
+    const bgPlateCanvas = bgPlateCanvasRef.current;
+    if (!cutoutCanvas) return;
+    const ctx = cutoutCanvas.getContext('2d');
+    const bgCtx = bgPlateCanvas ? bgPlateCanvas.getContext('2d') : null;
+    if (!ctx) return;
+    const w = 360;
+    const h = 640;
+    if (cutoutCanvas.width !== w || cutoutCanvas.height !== h) {
+      cutoutCanvas.width = w;
+      cutoutCanvas.height = h;
+    }
+    if (bgPlateCanvas && (bgPlateCanvas.width !== w || bgPlateCanvas.height !== h)) {
+      bgPlateCanvas.width = w;
+      bgPlateCanvas.height = h;
+    }
+
+    if (!hasBehindNow || segStatus !== 'ready') {
+      ctx.clearRect(0, 0, w, h);
+      bgCtx?.clearRect(0, 0, w, h);
+      return;
+    }
+
     const runPass = () => {
       const activeVid = activeVideoSlot === 0 ? videoARef.current : videoBRef.current;
       if (activeVid && activeVid.readyState >= 2) {
         personSegmenter.renderCutout(ctx, activeVid, w, h, {
           featherPx: captionStyle.depthFeather ?? 3,
           threshold: 0.48,
-          videoFilter,
           bgCtx,
         });
       }
-      if (isPlaying) {
-        raf = requestAnimationFrame(runPass);
-      }
     };
     runPass();
-    // When paused & scrubbing, refresh immediately on seeked + fallback timeout
     const activeVid = activeVideoSlot === 0 ? videoARef.current : videoBRef.current;
     const onSeeked = () => runPass();
-    if (!isPlaying && activeVid) {
+    if (activeVid) {
       activeVid.addEventListener('seeked', onSeeked);
     }
-    const timer = !isPlaying ? window.setTimeout(runPass, 90) : 0;
+    const timer = window.setTimeout(runPass, 90);
     return () => {
-      if (raf) cancelAnimationFrame(raf);
-      if (timer) clearTimeout(timer);
-      if (!isPlaying && activeVid) {
+      clearTimeout(timer);
+      if (activeVid) {
         activeVid.removeEventListener('seeked', onSeeked);
       }
     };
-  }, [hasBehindLayer, segStatus, isPlaying, activeVideoSlot, currentTime, captionStyle.depthFeather, videoFilter, videoARef, videoBRef]);
+  }, [hasBehindNow, segStatus, isPlaying, activeVideoSlot, currentTime, captionStyle.depthFeather, videoARef, videoBRef]);
 
   const handleFullscreen = () => {
     if (!stageRef.current) return;
@@ -377,11 +440,14 @@ export function PreviewPanel({
                   zIndex: activeVideoSlot === 1 ? 2 : 1,
                 }}
               />
-              {/* LAYER 1.5 (SYNCED BG PLATE): exact same frame & color grade as cutout */}
+              {/* LAYER 1.5 (SYNCED BG PLATE): exact same frame & GPU CSS color grade as cutout */}
               <canvas
                 ref={bgPlateCanvasRef}
                 className="absolute inset-0 w-full h-full pointer-events-none z-[3]"
-                style={{ opacity: hasBehindLayer && segStatus === 'ready' ? 1 : 0 }}
+                style={{
+                  filter: videoFilter,
+                  opacity: hasBehindNow && segStatus === 'ready' ? 1 : 0,
+                }}
               />
               {/* LAYER 2 (BEHIND HEAD): Behind-Subject Caption & Overlay Canvases */}
               <canvas
@@ -396,7 +462,10 @@ export function PreviewPanel({
               <canvas
                 ref={personCutoutCanvasRef}
                 className="absolute inset-0 w-full h-full pointer-events-none z-[8]"
-                style={{ opacity: hasBehindLayer && segStatus === 'ready' ? 1 : 0 }}
+                style={{
+                  filter: videoFilter,
+                  opacity: hasBehindNow && segStatus === 'ready' ? 1 : 0,
+                }}
               />
               {/* Live Caption Canvas locked to camera when tracking caption! */}
               {trackCaptionWithCamera && (

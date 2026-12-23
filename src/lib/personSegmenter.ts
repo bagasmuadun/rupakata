@@ -215,7 +215,7 @@ class PersonSegmenterEngine {
 
     targetCtx.save();
     targetCtx.globalCompositeOperation = 'destination-in';
-    if (featherPx > 0.3 && typeof targetCtx.filter === 'string') {
+    if (featherPx > 0.7 && typeof targetCtx.filter === 'string') {
       targetCtx.filter = `blur(${featherPx.toFixed(1)}px)`;
     }
     targetCtx.drawImage(this.maskCanvas, 0, 0, outW, outH);

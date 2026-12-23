@@ -207,14 +207,14 @@ export function App() {
       if (nextIdx >= clipSpans.length || preloadedClipIdxRef.current === nextIdx) return;
       const standbySlot: 0 | 1 = activeSlotRef.current === 0 ? 1 : 0;
       const standbyVid = getVideoEl(standbySlot);
-      if (!standbyVid) return;
+      if (!standbyVid || standbyVid.readyState < 1) return;
       const nextSpan = clipSpans[nextIdx];
       preloadedClipIdxRef.current = nextIdx;
       standbyVid.pause();
       standbyVid.muted = true;
       standbyVid.playbackRate = nextSpan.clip.speed || 1;
       try {
-        if (Math.abs(standbyVid.currentTime - nextSpan.clip.sourceStart) > 0.04) {
+        if (Math.abs(standbyVid.currentTime - nextSpan.clip.sourceStart) > 0.06) {
           standbyVid.currentTime = nextSpan.clip.sourceStart;
         }
       } catch {
@@ -369,7 +369,10 @@ export function App() {
       const mapped = timelineToSource(project.clips, startAt);
       if (mapped) {
         activeClipIdxRef.current = mapped.span.index;
-        activeVid.currentTime = mapped.sourceTime;
+        // Avoid redundant decoder seek when already parked at currentTime (prevents resume stutter/freeze!)
+        if (Math.abs(activeVid.currentTime - mapped.sourceTime) > 0.06) {
+          activeVid.currentTime = mapped.sourceTime;
+        }
         activeVid.playbackRate = mapped.span.clip.speed || 1;
         activeVid.muted = mapped.span.clip.muted;
         activeVid.volume = Math.min(1, Math.max(0, mapped.span.clip.volume ?? 1));
@@ -434,14 +437,19 @@ export function App() {
             activeVid.style.opacity = '0';
             activeVid.style.zIndex = '1';
 
+            const switchGuard = window.setTimeout(() => {
+              isSwitchingClipRef.current = false;
+            }, 600);
             const playPromise = standbyVid.play();
             if (playPromise) {
               playPromise
                 .catch(() => {})
                 .finally(() => {
+                  window.clearTimeout(switchGuard);
                   isSwitchingClipRef.current = false;
                 });
             } else {
+              window.clearTimeout(switchGuard);
               isSwitchingClipRef.current = false;
             }
 
@@ -519,6 +527,22 @@ export function App() {
       setSelectedClipId(fullClip.id);
       setCurrentTime(0);
       setIsPlaying(false);
+      // Reset A/B double-buffer state cleanly for the new video
+      activeSlotRef.current = 0;
+      activeClipIdxRef.current = 0;
+      preloadedClipIdxRef.current = -1;
+      isSwitchingClipRef.current = false;
+      setActiveVideoSlot(0);
+      if (videoARef.current) {
+        videoARef.current.pause();
+        videoARef.current.style.opacity = '1';
+        videoARef.current.style.zIndex = '2';
+      }
+      if (videoBRef.current) {
+        videoBRef.current.pause();
+        videoBRef.current.style.opacity = '0';
+        videoBRef.current.style.zIndex = '1';
+      }
       showNotice(`Video dimuat: ${v.originalName}`, 'ok');
     },
     [commitProject, showNotice]
