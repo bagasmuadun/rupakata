@@ -160,7 +160,7 @@ export function TimelinePanel({
   bgmMuted,
   onToggleBgmMuted,
 }: TimelinePanelProps) {
-  const [pxPerSec, setPxPerSec] = useState(52);
+  const [pxPerSec, setPxPerSec] = useState(44);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [vuLevel, setVuLevel] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
