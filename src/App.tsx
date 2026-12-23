@@ -181,6 +181,17 @@ export function App() {
   const [proposedClips, setProposedClips] = useState<Array<{ sourceStart: number; sourceEnd: number }>>([]);
   const [savedSeconds, setSavedSeconds] = useState(0);
 
+  // Single-mount responsive switcher: prevents hidden mobile PreviewPanel from hijacking videoARef/videoBRef!
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   // Ping-Pong A/B Double-Buffered Playback engine refs (0ms seamless jump cuts across 50+ Clipper clips!)
   const videoARef = useRef<HTMLVideoElement | null>(null);
   const videoBRef = useRef<HTMLVideoElement | null>(null);
@@ -1866,53 +1877,53 @@ export function App() {
         </div>
       )}
 
-      {/* DESKTOP STUDIO LAYOUT (>= 1024px) — CapCut / Premiere Pro 4-panel */}
-      <main className="hidden lg:flex flex-1 min-h-0 flex-col gap-2 p-2 overflow-hidden">
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2">
-          <div className="col-span-4 min-w-0 min-h-0 h-full">{menuPanelEl}</div>
-          <div className="col-span-5 min-w-0 min-h-0 h-full">{previewPanelEl}</div>
-          <div className="col-span-3 min-w-0 min-h-0 h-full">{inspectorPanelEl}</div>
-        </div>
-        <div className="h-[304px] shrink-0">{timelinePanelEl}</div>
-      </main>
-
-      {/* MOBILE / TABLET STUDIO LAYOUT (< 1024px) — CapCut Mobile Style! */}
-      <div className="flex lg:hidden flex-1 min-h-0 flex-col overflow-hidden relative">
-        {/* Big Centered 9:16 Preview Stage */}
-        <div className="flex-1 min-h-0 p-1.5 pb-0 overflow-hidden">{previewPanelEl}</div>
-
-        {/* Compact Timeline Strip OR Active Bottom Sheet Drawer */}
-        {mobileSheet ? (
-          <div className="h-[46%] max-h-[420px] min-h-[250px] shrink-0 flex flex-col px-1.5 pt-1.5 pb-1 bg-[#080a0f]">
-            <div className="flex items-center justify-between px-2.5 py-1 bg-[#121625] border border-b-0 border-[#262d45] rounded-t-xl">
-              <span className="text-[11px] font-semibold text-white capitalize">
-                {mobileSheet === 'style'
-                  ? 'Gaya & Motion'
-                  : mobileSheet === 'color'
-                    ? 'Kurva & HSL Warna'
-                    : mobileSheet}
-              </span>
-              <button
-                onClick={() => setMobileSheet(null)}
-                className="flex items-center gap-1 text-[10.5px] font-medium text-[#9cb0ff] px-2 py-0.5 rounded bg-[#1b223a] cursor-pointer"
-              >
-                <X className="w-3 h-3" /> Tutup
-              </button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-hidden rounded-b-xl">
-              {mobileSheet === 'style' || mobileSheet === 'color'
-                ? inspectorPanelEl
-                : menuPanelEl}
-            </div>
+      {/* Single-mounted responsive layout: guarantees only ONE PreviewPanel/videoA/videoB exists in DOM */}
+      {isDesktop ? (
+        <main className="flex flex-1 min-h-0 flex-col gap-2 p-2 overflow-hidden">
+          <div className="flex-1 min-h-0 grid grid-cols-12 gap-2">
+            <div className="col-span-4 min-w-0 min-h-0 h-full">{menuPanelEl}</div>
+            <div className="col-span-5 min-w-0 min-h-0 h-full">{previewPanelEl}</div>
+            <div className="col-span-3 min-w-0 min-h-0 h-full">{inspectorPanelEl}</div>
           </div>
-        ) : (
-          <div className="h-[196px] shrink-0 p-1.5 pb-1 overflow-hidden">
-            {timelinePanelEl}
-          </div>
-        )}
+          <div className="h-[304px] shrink-0">{timelinePanelEl}</div>
+        </main>
+      ) : (
+        <div className="flex flex-1 min-h-0 flex-col overflow-hidden relative">
+          {/* Big Centered 9:16 Preview Stage */}
+          <div className="flex-1 min-h-0 p-1.5 pb-0 overflow-hidden">{previewPanelEl}</div>
 
-        {/* CapCut Mobile Bottom Tab Bar */}
-        <nav className="shrink-0 bg-[#0c0f18] border-t border-[#1f2438] grid grid-cols-6 pt-1.5 pb-1.5 rk-safe-bottom z-20">
+          {/* Compact Timeline Strip OR Active Bottom Sheet Drawer */}
+          {mobileSheet ? (
+            <div className="h-[46%] max-h-[420px] min-h-[250px] shrink-0 flex flex-col px-1.5 pt-1.5 pb-1 bg-[#080a0f]">
+              <div className="flex items-center justify-between px-2.5 py-1 bg-[#121625] border border-b-0 border-[#262d45] rounded-t-xl">
+                <span className="text-[11px] font-semibold text-white capitalize">
+                  {mobileSheet === 'style'
+                    ? 'Gaya & Motion'
+                    : mobileSheet === 'color'
+                      ? 'Kurva & HSL Warna'
+                      : mobileSheet}
+                </span>
+                <button
+                  onClick={() => setMobileSheet(null)}
+                  className="flex items-center gap-1 text-[10.5px] font-medium text-[#9cb0ff] px-2 py-0.5 rounded bg-[#1b223a] cursor-pointer"
+                >
+                  <X className="w-3 h-3" /> Tutup
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-hidden rounded-b-xl">
+                {mobileSheet === 'style' || mobileSheet === 'color'
+                  ? inspectorPanelEl
+                  : menuPanelEl}
+              </div>
+            </div>
+          ) : (
+            <div className="h-[196px] shrink-0 p-1.5 pb-1 overflow-hidden">
+              {timelinePanelEl}
+            </div>
+          )}
+
+          {/* CapCut Mobile Bottom Tab Bar */}
+          <nav className="shrink-0 bg-[#0c0f18] border-t border-[#1f2438] grid grid-cols-6 pt-1.5 pb-1.5 rk-safe-bottom z-20">
           {(
             [
               { id: 'footage', label: 'Footage', icon: Film },
@@ -1940,6 +1951,7 @@ export function App() {
           })}
         </nav>
       </div>
+      )}
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} project={project} />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
