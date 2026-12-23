@@ -1,0 +1,96 @@
+import { type BrandKit, DEFAULT_COLOR_GRADE } from '../types.ts';
+import { BUILTIN_TEMPLATES } from './captionTemplates.ts';
+
+const panggung = BUILTIN_TEMPLATES.find((t) => t.id === 'panggung')!;
+const aurora = BUILTIN_TEMPLATES.find((t) => t.id === 'aurora')!;
+const saas = BUILTIN_TEMPLATES.find((t) => t.id === 'saas-pill')!;
+
+export const BUILTIN_BRAND_KITS: BrandKit[] = [
+  {
+    id: 'bk_bagas_editorial',
+    name: 'Bagas Studio Editorial',
+    clientTag: 'bagasstudio.lab',
+    accentColor: '#F5C451',
+    isBuiltin: true,
+    captionStyle: { ...panggung },
+    colorGrade: {
+      ...DEFAULT_COLOR_GRADE,
+      contrast: 1.06,
+      saturation: 1.05,
+      warmth: 0.12,
+      curveShadows: -0.02,
+      curveHighlights: 0.04,
+    },
+    autoSfx: {
+      enabled: true,
+      sfxMode: 'auto',
+      mode: 'both',
+      cueSfxId: 'pop-soft',
+      highlightSfxId: 'chime-highlight',
+      volume: 0.46,
+    },
+    cameraDefaultEasing: 'snappy',
+    cameraMoveCaptions: true,
+    lowerThirdName: 'Bagas Pratama',
+    lowerThirdRole: 'Creator · @bagasstudio.lab',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+  },
+  {
+    id: 'bk_tech_minimal',
+    name: 'Tech Rhythm Minimal',
+    clientTag: 'SaaS / Tech',
+    accentColor: '#6B86FF',
+    isBuiltin: true,
+    captionStyle: { ...aurora },
+    colorGrade: {
+      ...DEFAULT_COLOR_GRADE,
+      contrast: 1.12,
+      saturation: 0.96,
+      warmth: -0.1,
+      curveShadows: -0.04,
+      curveMidtones: 0.02,
+      curveHighlights: 0.05,
+    },
+    autoSfx: {
+      enabled: true,
+      sfxMode: 'auto',
+      mode: 'cue',
+      cueSfxId: 'tick-minimal',
+      highlightSfxId: 'click-crisp',
+      volume: 0.42,
+    },
+    cameraDefaultEasing: 'cinema',
+    cameraMoveCaptions: true,
+    lowerThirdName: 'Tech Breakdown',
+    lowerThirdRole: 'Powered by RupaKata',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+  },
+  {
+    id: 'bk_ugc_fresh',
+    name: 'UGC Fresh & Clean',
+    clientTag: 'Multi-Klien UGC',
+    accentColor: '#34D399',
+    isBuiltin: true,
+    captionStyle: { ...saas },
+    colorGrade: {
+      ...DEFAULT_COLOR_GRADE,
+      brightness: 0.03,
+      contrast: 1.04,
+      saturation: 1.1,
+      warmth: 0.05,
+    },
+    autoSfx: {
+      enabled: true,
+      sfxMode: 'auto',
+      mode: 'both',
+      cueSfxId: 'pop-soft',
+      highlightSfxId: 'whoosh-soft',
+      volume: 0.44,
+    },
+    cameraDefaultEasing: 'smooth',
+    cameraMoveCaptions: false,
+    lowerThirdName: 'Review Produk',
+    lowerThirdRole: 'Honest UGC',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+  },
+];

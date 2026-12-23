@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.npm
+
+# Production builds
+dist/
+dist-ssr/
+
+# Local private media & user projects (never commit!)
+data/uploads/*
+data/exports/*
+data/temp/*
+data/projects/*
+data/videos.json
+data/caption_presets.json
+data/brand_kits.json
+assets/bgm/*
+assets/fonts/*
+assets/overlays/*
+
+# Keep folder structure
+!data/uploads/.gitkeep
+!data/exports/.gitkeep
+!data/projects/.gitkeep
+
+# OS & Env
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example

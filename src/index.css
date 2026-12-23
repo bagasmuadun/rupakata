@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Instrument Serif", "Playfair Display", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --rk-bg: #080a0f;
+  --rk-panel: #10131d;
+  --rk-panel-elevated: #171b29;
+  --rk-panel-hover: #1e2335;
+  --rk-border: #23283d;
+  --rk-border-strong: #313856;
+  --rk-accent: #5e7bff;
+  --rk-accent-hover: #718aff;
+  --rk-emerald: #34d399;
+  --rk-amber: #fbbf24;
+  --rk-rose: #f472b6;
+  --rk-text: #eaf0fb;
+  --rk-muted: #8a94b2;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--rk-bg);
+  color: var(--rk-text);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+/* Custom sleek dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #272d44;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4366;
+}
+
+/* Range input styling matching dark studio UI */
+input[type="range"].rk-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #252b42;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].rk-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #e9eeff;
+  border: 2px solid #5e7bff;
+  box-shadow: 0 0 0 2px rgba(94, 123, 255, 0.25);
+  transition: transform 0.12s ease;
+}
+input[type="range"].rk-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.rk-panel {
+  background: var(--rk-panel);
+  border: 1px solid var(--rk-border);
+  border-radius: 10px;
+}
+
+.rk-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(35, 40, 61, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+  color: #7e88a6;
+  letter-spacing: 0.02em;
+}
