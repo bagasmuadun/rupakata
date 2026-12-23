@@ -21,6 +21,7 @@ Editor video **Talking Head & UGC (9:16)** *open-source*, *local-first*, dan **R
 - **SFX Teks (`Auto SFX` vs `Manual per bagian teks`):** 8 starter WAV SFX siap pakai + upload koleksi sendiri
 - **Color Grading (`Kurva` RGB + `HSL per warna`):** 8 channel warna tersinkron ke export FFmpeg
 - **Brand Kit & 1-Klik *"Resep Gaya"*** + **Manajer Proyek Multi-File**
+- **AI Rotoscoping Sederhana (`Di Belakang Subjek`):** Opsional (*OFF by default*, lazy-load MediaPipe Selfie Segmenter di browser, Rp 0/bulan) untuk menyelipkan **caption atau motion graphic overlay di belakang kepala & bahu pembicara** lengkap dengan kontrol *feather* tepi mask — sinkron di Preview & Export MP4!
 
 ---
 

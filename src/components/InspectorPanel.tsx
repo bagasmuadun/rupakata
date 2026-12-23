@@ -657,6 +657,27 @@ export function InspectorPanel({
               display={`${Math.round(selectedOverlay.opacity * 100)}%`}
               onChange={(v) => onUpdateOverlay(selectedOverlay.id, { opacity: v })}
             />
+
+            {/* AI Rotoscoping sederhana: Di Belakang Kepala/Badan */}
+            <div className="pt-1.5 border-t border-fuchsia-500/20 space-y-1.5">
+              <label className="flex items-center justify-between text-[10.5px] text-emerald-200 cursor-pointer">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Sparkles className="w-3 h-3 text-emerald-400" />
+                  Di Belakang Subjek (AI Depth)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(selectedOverlay.behindSubject)}
+                  onChange={(e) => onUpdateOverlay(selectedOverlay.id, { behindSubject: e.target.checked })}
+                  className="accent-emerald-400"
+                />
+              </label>
+              {selectedOverlay.behindSubject && (
+                <p className="text-[9.5px] text-emerald-200/75 leading-snug">
+                  Geser <strong>Posisi Y</strong> ke <strong>28–55%</strong> supaya overlay menyelip rapi di belakang kepala &amp; bahu!
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -915,6 +936,36 @@ export function InspectorPanel({
                   })
                 }
               />
+            </div>
+
+            {/* AI Rotoscoping Sederhana for Caption */}
+            <div className="pt-2 border-t border-[#1e2438] space-y-2">
+              <label className="flex items-center justify-between text-[11px] text-emerald-200 cursor-pointer">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  Caption di Belakang Kepala (AI)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(captionStyle.behindSubject)}
+                  onChange={(e) => onChangeCaptionStyle({ behindSubject: e.target.checked })}
+                  className="accent-emerald-400"
+                />
+              </label>
+              {captionStyle.behindSubject && (
+                <SliderRow
+                  label="Haluskan Tepi Mask (Feather)"
+                  value={captionStyle.depthFeather ?? 3}
+                  min={0}
+                  max={10}
+                  step={0.5}
+                  display={`${(captionStyle.depthFeather ?? 3).toFixed(1)}px`}
+                  onChange={(v) => onChangeCaptionStyle({ depthFeather: v })}
+                />
+              )}
+              <p className="text-[9.5px] text-[#7f89a8] leading-snug">
+                AI Segmenter lokal (gratis, Rp 0). Otomatis memotong siluet kepala &amp; badan agar teks menyelip di belakang subjek.
+              </p>
             </div>
           </div>
         )}

@@ -14,6 +14,7 @@
     "start": "tsx server/index.ts"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",

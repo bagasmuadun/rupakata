@@ -105,6 +105,8 @@ export interface CaptionTemplateStyle {
   uppercase: boolean;
   highlightUnderline?: 'brush' | 'solid' | 'none';
   footerNote?: string;
+  behindSubject?: boolean; // AI Rotoscoping: place caption behind speaker head/body
+  depthFeather?: number; // 0..10 px soft edge feather
   yPercent: number; // 0..100 (default ~68)
   xOffset: number; // -200..200 virtual px
   maxWidthPercent: number; // 40..95
@@ -271,6 +273,7 @@ export interface OverlayItem {
   yPercent: number; // 0..100 (default ~28 upper-third talking head!)
   scale: number; // 0.5..1.6
   opacity: number; // 0.2..1
+  behindSubject?: boolean; // AI Rotoscoping: place overlay behind speaker head/body
 }
 
 export interface OverlayImageAsset {

@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { evaluateCameraAtTime } from '../lib/cameraEngine.ts';
 import { getActiveCueAtTime, renderCaptionToCanvas } from '../lib/captionRenderer.ts';
 import { renderOverlaysToCanvas } from '../lib/overlayRenderer.ts';
+import { personSegmenter, type SegmenterStatus } from '../lib/personSegmenter.ts';
 import { formatTimecode } from '../lib/timeMapping.ts';
 import type {
   CameraSettings,
@@ -76,8 +77,29 @@ export function PreviewPanel({
   onUploadClick,
 }: PreviewPanelProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null); // front caption canvas
+  const bgPlateCanvasRef = useRef<HTMLCanvasElement>(null); // synchronized bg frame (matches cutout color & timing)
+  const behindCaptionCanvasRef = useRef<HTMLCanvasElement>(null); // behind-subject caption canvas
+  const behindOverlayCanvasRef = useRef<HTMLCanvasElement>(null); // behind-subject overlay canvas
+  const personCutoutCanvasRef = useRef<HTMLCanvasElement>(null); // AI cutout mask layer (head & body)
   const [zoomUi, setZoomUi] = useState(100);
+  const [segStatus, setSegStatus] = useState<SegmenterStatus>(() => personSegmenter.getStatus());
+
+  useEffect(() => personSegmenter.subscribe((s) => setSegStatus(s)), []);
+
+  const hasBehindLayer = useMemo(
+    () =>
+      Boolean(video) &&
+      (Boolean(captionStyle.behindSubject) || overlays.some((o) => o.behindSubject)),
+    [video, captionStyle.behindSubject, overlays]
+  );
+
+  // Lazy-load AI Person Segmenter ONLY when user toggles "Di Belakang Subjek" ON!
+  useEffect(() => {
+    if (hasBehindLayer && segStatus === 'idle') {
+      personSegmenter.ensureLoaded().catch(() => {});
+    }
+  }, [hasBehindLayer, segStatus]);
 
   const activeCue = useMemo(
     () => getActiveCueAtTime(captions, currentTime),
@@ -159,40 +181,129 @@ export function PreviewPanel({
     onInteractiveCameraChange({ zoom: nextZoom });
   };
 
-  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null); // front overlay canvas
 
-  // Draw live caption canvas (moves with camera when tracking caption!)
+  const frontOverlays = useMemo(() => overlays.filter((o) => !o.behindSubject), [overlays]);
+  const behindOverlays = useMemo(() => overlays.filter((o) => o.behindSubject), [overlays]);
+
+  // Draw live caption layers (front OR behind-subject AI depth!)
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
     const w = 540;
     const h = 960;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+
+    const frontCanvas = canvasRef.current;
+    if (frontCanvas) {
+      if (frontCanvas.width !== w || frontCanvas.height !== h) {
+        frontCanvas.width = w;
+        frontCanvas.height = h;
+      }
+      const ctx = frontCanvas.getContext('2d');
+      if (ctx) {
+        renderCaptionToCanvas(ctx, w, h, captionStyle.behindSubject ? null : activeCue, captionStyle, currentTime);
+      }
     }
 
-    renderCaptionToCanvas(ctx, w, h, activeCue, captionStyle, currentTime);
+    const behindCanvas = behindCaptionCanvasRef.current;
+    if (behindCanvas) {
+      if (behindCanvas.width !== w || behindCanvas.height !== h) {
+        behindCanvas.width = w;
+        behindCanvas.height = h;
+      }
+      const ctx = behindCanvas.getContext('2d');
+      if (ctx) {
+        renderCaptionToCanvas(ctx, w, h, captionStyle.behindSubject ? activeCue : null, captionStyle, currentTime);
+      }
+    }
   }, [activeCue, captionStyle, currentTime]);
 
-  // Draw Overlay 1/2 motion graphics on their own crisp layer (never clipped by camera zoom!)
+  // Draw Overlay 1/2 layers (front AND behind-subject!)
   useEffect(() => {
-    const canvas = overlayCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
     const w = 540;
     const h = 960;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+
+    const frontOvCanvas = overlayCanvasRef.current;
+    if (frontOvCanvas) {
+      if (frontOvCanvas.width !== w || frontOvCanvas.height !== h) {
+        frontOvCanvas.width = w;
+        frontOvCanvas.height = h;
+      }
+      const ctx = frontOvCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, w, h);
+        renderOverlaysToCanvas(ctx, w, h, frontOverlays, currentTime);
+      }
     }
-    ctx.clearRect(0, 0, w, h);
-    renderOverlaysToCanvas(ctx, w, h, overlays, currentTime);
-  }, [overlays, currentTime]);
+
+    const behindOvCanvas = behindOverlayCanvasRef.current;
+    if (behindOvCanvas) {
+      if (behindOvCanvas.width !== w || behindOvCanvas.height !== h) {
+        behindOvCanvas.width = w;
+        behindOvCanvas.height = h;
+      }
+      const ctx = behindOvCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, w, h);
+        renderOverlaysToCanvas(ctx, w, h, behindOverlays, currentTime);
+      }
+    }
+  }, [frontOverlays, behindOverlays, currentTime]);
+
+  // Run real-time AI Person Cutout (head, hair & body mask) whenever behind-subject depth is active!
+  useEffect(() => {
+    const cutoutCanvas = personCutoutCanvasRef.current;
+    const bgPlateCanvas = bgPlateCanvasRef.current;
+    if (!cutoutCanvas) return;
+    const ctx = cutoutCanvas.getContext('2d');
+    const bgCtx = bgPlateCanvas ? bgPlateCanvas.getContext('2d') : null;
+    if (!ctx) return;
+    const w = 360; // fast crisp cutout res scaled smoothly to preview
+    const h = 640;
+    if (cutoutCanvas.width !== w || cutoutCanvas.height !== h) {
+      cutoutCanvas.width = w;
+      cutoutCanvas.height = h;
+    }
+    if (bgPlateCanvas && (bgPlateCanvas.width !== w || bgPlateCanvas.height !== h)) {
+      bgPlateCanvas.width = w;
+      bgPlateCanvas.height = h;
+    }
+
+    if (!hasBehindLayer || segStatus !== 'ready') {
+      ctx.clearRect(0, 0, w, h);
+      bgCtx?.clearRect(0, 0, w, h);
+      return;
+    }
+
+    let raf = 0;
+    const runPass = () => {
+      const activeVid = activeVideoSlot === 0 ? videoARef.current : videoBRef.current;
+      if (activeVid && activeVid.readyState >= 2) {
+        personSegmenter.renderCutout(ctx, activeVid, w, h, {
+          featherPx: captionStyle.depthFeather ?? 3,
+          threshold: 0.48,
+          videoFilter,
+          bgCtx,
+        });
+      }
+      if (isPlaying) {
+        raf = requestAnimationFrame(runPass);
+      }
+    };
+    runPass();
+    // When paused & scrubbing, refresh immediately on seeked + fallback timeout
+    const activeVid = activeVideoSlot === 0 ? videoARef.current : videoBRef.current;
+    const onSeeked = () => runPass();
+    if (!isPlaying && activeVid) {
+      activeVid.addEventListener('seeked', onSeeked);
+    }
+    const timer = !isPlaying ? window.setTimeout(runPass, 90) : 0;
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      if (timer) clearTimeout(timer);
+      if (!isPlaying && activeVid) {
+        activeVid.removeEventListener('seeked', onSeeked);
+      }
+    };
+  }, [hasBehindLayer, segStatus, isPlaying, activeVideoSlot, currentTime, captionStyle.depthFeather, videoFilter, videoARef, videoBRef]);
 
   const handleFullscreen = () => {
     if (!stageRef.current) return;
@@ -266,6 +377,27 @@ export function PreviewPanel({
                   zIndex: activeVideoSlot === 1 ? 2 : 1,
                 }}
               />
+              {/* LAYER 1.5 (SYNCED BG PLATE): exact same frame & color grade as cutout */}
+              <canvas
+                ref={bgPlateCanvasRef}
+                className="absolute inset-0 w-full h-full pointer-events-none z-[3]"
+                style={{ opacity: hasBehindLayer && segStatus === 'ready' ? 1 : 0 }}
+              />
+              {/* LAYER 2 (BEHIND HEAD): Behind-Subject Caption & Overlay Canvases */}
+              <canvas
+                ref={behindOverlayCanvasRef}
+                className="absolute inset-0 w-full h-full pointer-events-none z-[5]"
+              />
+              <canvas
+                ref={behindCaptionCanvasRef}
+                className="absolute inset-0 w-full h-full pointer-events-none z-[6]"
+              />
+              {/* LAYER 3 (TOP PERSON MASK): AI Selfie Segmenter Cutout (head, hair & body!) */}
+              <canvas
+                ref={personCutoutCanvasRef}
+                className="absolute inset-0 w-full h-full pointer-events-none z-[8]"
+                style={{ opacity: hasBehindLayer && segStatus === 'ready' ? 1 : 0 }}
+              />
               {/* Live Caption Canvas locked to camera when tracking caption! */}
               {trackCaptionWithCamera && (
                 <canvas
@@ -337,6 +469,25 @@ export function PreviewPanel({
               {Math.abs(cameraTransform.rotation) > 0.1
                 ? ` · ${cameraTransform.rotation > 0 ? '+' : ''}${cameraTransform.rotation.toFixed(1)}°`
                 : ''}
+            </div>
+          )}
+
+          {/* Live AI Rotoscoping / Depth status badge */}
+          {hasBehindLayer && (
+            <div
+              className={`absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded border text-[8.5px] font-mono pointer-events-none z-30 ${
+                segStatus === 'ready'
+                  ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-300'
+                  : segStatus === 'error'
+                    ? 'bg-rose-950/80 border-rose-400/50 text-rose-200'
+                    : 'bg-amber-950/75 border-amber-400/45 text-amber-200'
+              }`}
+            >
+              {segStatus === 'ready'
+                ? 'AI DEPTH'
+                : segStatus === 'error'
+                  ? 'AI ERROR'
+                  : 'AI LOADING...'}
             </div>
           )}
 

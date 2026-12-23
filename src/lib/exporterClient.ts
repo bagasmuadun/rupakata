@@ -1,7 +1,8 @@
 import type { RupaKataProject } from '../types.ts';
 import { getActiveCueAtTime, renderCaptionToCanvas } from './captionRenderer.ts';
 import { preloadOverlayImages, renderOverlaysToCanvas } from './overlayRenderer.ts';
-import { getTotalTimelineDuration } from './timeMapping.ts';
+import { personSegmenter } from './personSegmenter.ts';
+import { getTotalTimelineDuration, timelineToSource } from './timeMapping.ts';
 
 export interface ExportProgressUpdate {
   phase: 'frames' | 'uploading' | 'rendering' | 'done' | 'error';
@@ -38,6 +39,7 @@ function buildCompositeSlices(
 
   // Collect all active intervals
   const rawIntervals: Array<{ start: number; end: number; dynamicStep: number }> = [];
+  const depthStep = 0.067; // ~15fps cutout tracking so moving head/body stays synced during hold
   for (const c of cues) {
     const s = Math.max(0, c.start);
     const e = Math.min(totalDuration, c.end);
@@ -50,7 +52,7 @@ function buildCompositeSlices(
         }
       }
     }
-    rawIntervals.push({ start: s, end: e, dynamicStep: 10 }); // hold segment
+    rawIntervals.push({ start: s, end: e, dynamicStep: style.behindSubject ? depthStep : 10 });
   }
   for (const ov of overlays) {
     const s = Math.max(0, ov.start);
@@ -65,7 +67,7 @@ function buildCompositeSlices(
           : 0.36;
     rawIntervals.push({ start: s, end: Math.min(e, s + animDur), dynamicStep: 0.08 });
     rawIntervals.push({ start: Math.max(s, e - 0.24), end: e, dynamicStep: 0.08 });
-    rawIntervals.push({ start: s, end: e, dynamicStep: 10 });
+    rawIntervals.push({ start: s, end: e, dynamicStep: ov.behindSubject ? depthStep : 10 });
   }
 
   // Merge active cover bounds to identify blank gaps
@@ -154,6 +156,49 @@ export async function exportProjectToMp4(
   const hasVisualLayers =
     (options.includeCaptions && project.captions.length > 0) ||
     (includeOverlays && (project.overlays?.length || 0) > 0);
+  const needsPersonDepth =
+    (options.includeCaptions && Boolean(project.captionStyle.behindSubject)) ||
+    (includeOverlays && (project.overlays || []).some((o) => o.behindSubject));
+
+  let depthVideo: HTMLVideoElement | null = null;
+  let cutoutCanvas: HTMLCanvasElement | null = null;
+  let cutoutCtx: CanvasRenderingContext2D | null = null;
+  if (needsPersonDepth) {
+    onProgress({ phase: 'frames', progress: 4, message: 'Memuat AI Segmenter (Di Belakang Subjek)...' });
+    const seg = await personSegmenter.ensureLoaded();
+    if (seg) {
+      depthVideo = document.createElement('video');
+      depthVideo.src = project.video.url;
+      depthVideo.muted = true;
+      depthVideo.playsInline = true;
+      depthVideo.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve) => {
+        depthVideo!.onloadeddata = () => resolve();
+        depthVideo!.onerror = () => resolve();
+      });
+      cutoutCanvas = document.createElement('canvas');
+      cutoutCanvas.width = Math.min(540, width);
+      cutoutCanvas.height = Math.min(960, height);
+      cutoutCtx = cutoutCanvas.getContext('2d');
+    }
+  }
+
+  const seekDepthVideo = async (timelineTime: number) => {
+    if (!depthVideo) return;
+    const mapped = timelineToSource(project.clips, timelineTime);
+    if (!mapped) return;
+    const targetT = Math.max(0, Math.min(depthVideo.duration || mapped.sourceTime, mapped.sourceTime));
+    if (Math.abs(depthVideo.currentTime - targetT) < 0.025) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        depthVideo!.removeEventListener('seeked', done);
+        resolve();
+      };
+      depthVideo!.addEventListener('seeked', done);
+      depthVideo!.currentTime = targetT;
+      setTimeout(done, 350);
+    });
+  };
 
   if (hasVisualLayers) {
     const cues = options.includeCaptions ? [...project.captions].sort((a, b) => a.start - b.start) : [];
@@ -181,13 +226,51 @@ export async function exportProjectToMp4(
         captionFramesMeta.push({ filename: 'blank.png', duration: slice.duration });
       } else {
         ctx.clearRect(0, 0, width, height);
-        if (options.includeCaptions && cues.length > 0) {
-          const cue = getActiveCueAtTime(cues, slice.time);
+        const cue = options.includeCaptions && cues.length > 0 ? getActiveCueAtTime(cues, slice.time) : null;
+        const behindOvs = includeOverlays ? overlays.filter((o) => o.behindSubject) : [];
+        const frontOvs = includeOverlays ? overlays.filter((o) => !o.behindSubject) : [];
+
+        // 1. Draw behind-subject layers (overlays + caption marked Di Belakang Subjek)
+        if (behindOvs.length > 0) {
+          renderOverlaysToCanvas(ctx, width, height, behindOvs, slice.time);
+        }
+        if (cue && project.captionStyle.behindSubject) {
           renderCaptionToCanvas(ctx, width, height, cue, project.captionStyle, slice.time, { clear: false });
         }
-        if (includeOverlays && overlays.length > 0) {
-          renderOverlaysToCanvas(ctx, width, height, overlays, slice.time);
+
+        // 2. Composite AI Person Cutout mask (head, hair & body!) right over behind layers
+        if (needsPersonDepth && depthVideo && cutoutCanvas && cutoutCtx) {
+          const hasBehindAtMoment =
+            behindOvs.some((o) => slice.time >= o.start && slice.time <= o.start + o.duration) ||
+            Boolean(cue && project.captionStyle.behindSubject);
+          if (hasBehindAtMoment) {
+            await seekDepthVideo(slice.time);
+            const cg = project.colorGrade;
+            const b = 1 + (cg.brightness || 0) * 1.1 + (cg.curveMidtones || 0) * 0.6;
+            const c = (cg.contrast || 1) + (cg.curveHighlights || 0) * 0.35 - (cg.curveShadows || 0) * 0.25;
+            const s = cg.saturation ?? 1;
+            const sepia = cg.warmth > 0 ? cg.warmth * 0.25 : 0;
+            const hue = cg.warmth < 0 ? cg.warmth * 18 : 0;
+            const exportVideoFilter = `brightness(${Math.max(0.2, b).toFixed(3)}) contrast(${Math.max(0.4, c).toFixed(3)}) saturate(${Math.max(0, s).toFixed(3)}) sepia(${sepia.toFixed(3)}) hue-rotate(${hue.toFixed(1)}deg)`;
+            const ok = personSegmenter.renderCutout(cutoutCtx, depthVideo, cutoutCanvas.width, cutoutCanvas.height, {
+              featherPx: project.captionStyle.depthFeather ?? 3,
+              threshold: 0.48,
+              videoFilter: exportVideoFilter,
+            });
+            if (ok) {
+              ctx.drawImage(cutoutCanvas, 0, 0, width, height);
+            }
+          }
         }
+
+        // 3. Draw normal front layers on top of person cutout
+        if (cue && !project.captionStyle.behindSubject) {
+          renderCaptionToCanvas(ctx, width, height, cue, project.captionStyle, slice.time, { clear: false });
+        }
+        if (frontOvs.length > 0) {
+          renderOverlaysToCanvas(ctx, width, height, frontOvs, slice.time);
+        }
+
         const filename = `ov_${String(frameCounter++).padStart(4, '0')}.png`;
         batch.push({ filename, dataUrl: canvas.toDataURL('image/png') });
         captionFramesMeta.push({ filename, duration: slice.duration });
