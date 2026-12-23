@@ -103,6 +103,8 @@ export interface CaptionTemplateStyle {
   lineHeight: number;
   letterSpacing: number;
   uppercase: boolean;
+  highlightUnderline?: 'brush' | 'solid' | 'none';
+  footerNote?: string;
   yPercent: number; // 0..100 (default ~68)
   xOffset: number; // -200..200 virtual px
   maxWidthPercent: number; // 40..95
@@ -221,6 +223,7 @@ export interface CameraSettings {
 
 export type OverlayCategory =
   | 'Semua'
+  | 'Editorial'
   | 'Hook'
   | 'Statistik'
   | 'List'
@@ -240,7 +243,15 @@ export type MotionGraphicTemplateId =
   | 'lower-third'
   | 'quote-box'
   | 'star-rating'
-  | 'cta-pill';
+  | 'cta-pill'
+  | 'big-headline'
+  | 'big-stat'
+  | 'white-checklist'
+  | 'dual-notif'
+  | 'editorial-lt'
+  | 'polaroid-pin'
+  | 'icon-burst'
+  | 'outro-card';
 
 export interface OverlayItem {
   id: string;
@@ -248,10 +259,11 @@ export interface OverlayItem {
   kind: 'motion-graphic' | 'image';
   templateId?: MotionGraphicTemplateId;
   imageUrl?: string;
+  imageUrls?: string[]; // for multi-frame polaroid-pin
   title: string;
   subtitle?: string;
   badge?: string;
-  items?: string[]; // for list-poin / split-compare
+  items?: string[]; // for list-poin / split-compare / white-checklist / dual-notif
   accentColor: string;
   start: number; // timeline seconds
   duration: number; // seconds

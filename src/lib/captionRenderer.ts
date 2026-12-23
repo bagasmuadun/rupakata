@@ -248,6 +248,30 @@ export function renderCaptionToCanvas(
     }
 
     ctx.fillText(token.text, token.x, token.y);
+
+    // Optional hand-drawn curved brush underline beneath highlight word (Editorial Brush / Docu Cite!)
+    if (token.isHi && style.highlightUnderline && style.highlightUnderline !== 'none') {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = style.highlightColor;
+      ctx.lineCap = 'round';
+      const uw = token.w * 1.02;
+      const uy = token.y + token.fontSize * 0.48;
+      if (style.highlightUnderline === 'brush') {
+        ctx.lineWidth = Math.max(4, token.fontSize * 0.085);
+        ctx.beginPath();
+        ctx.moveTo(token.x - uw / 2, uy + 2 * scale);
+        ctx.quadraticCurveTo(token.x, uy - 7 * scale, token.x + uw / 2, uy - 2 * scale);
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = Math.max(2, token.fontSize * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(token.x - uw / 2, uy);
+        ctx.lineTo(token.x + uw / 2, uy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   };
 
@@ -374,6 +398,19 @@ export function renderCaptionToCanvas(
       });
       cursorY += r.height;
     });
+
+    // Optional tiny source footer citation line beneath stacked editorial captions
+    if (style.footerNote?.trim()) {
+      ctx.save();
+      ctx.font = `500 ${Math.max(12, 24 * scale)}px "Inter", sans-serif`;
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+      ctx.shadowBlur = 10 * scale;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(style.footerNote.trim(), 0, cursorY + 14 * scale);
+      ctx.restore();
+    }
 
     ctx.restore();
     return;

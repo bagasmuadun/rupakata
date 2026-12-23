@@ -1782,33 +1782,70 @@ function MotionGraphicThumbCard({
     ctx.clearRect(0, 0, 270, 170);
     // Draw live miniature preview using the exact same Canvas 2D renderer!
     ctx.save();
-    ctx.translate(0, -108);
-    renderOverlaysToCanvas(
-      ctx,
-      270,
-      480,
-      [
-        {
-          id: tpl.id,
-          track: 1,
-          kind: 'motion-graphic',
-          templateId: tpl.id,
-          title: tpl.defaultTitle,
-          subtitle: tpl.defaultSubtitle,
-          badge: tpl.defaultBadge,
-          items: tpl.defaultItems,
-          accentColor: tpl.defaultAccent,
-          start: 0,
-          duration: tpl.defaultDuration,
-          xPercent: 50,
-          yPercent: 40,
-          scale: tpl.id === 'list-poin' ? 0.92 : tpl.id === 'callout-badge' || tpl.id === 'cta-pill' ? 1.05 : 1.05,
-          opacity: 1,
-        },
-      ],
-      1,
-      { isPreviewThumb: true }
-    );
+    if (tpl.id === 'outro-card') {
+      renderOverlaysToCanvas(
+        ctx,
+        270,
+        170,
+        [
+          {
+            id: tpl.id,
+            track: 1,
+            kind: 'motion-graphic',
+            templateId: tpl.id,
+            title: tpl.defaultTitle,
+            subtitle: tpl.defaultSubtitle,
+            badge: tpl.defaultBadge,
+            accentColor: tpl.defaultAccent,
+            start: 0,
+            duration: tpl.defaultDuration,
+            xPercent: 50,
+            yPercent: 50,
+            scale: 1,
+            opacity: 1,
+          },
+        ],
+        1,
+        { isPreviewThumb: true }
+      );
+    } else {
+      ctx.translate(0, -108);
+      renderOverlaysToCanvas(
+        ctx,
+        270,
+        480,
+        [
+          {
+            id: tpl.id,
+            track: 1,
+            kind: 'motion-graphic',
+            templateId: tpl.id,
+            title: tpl.defaultTitle,
+            subtitle: tpl.defaultSubtitle,
+            badge: tpl.defaultBadge,
+            items: tpl.defaultItems,
+            accentColor: tpl.defaultAccent,
+            start: 0,
+            duration: tpl.defaultDuration,
+            xPercent: 50,
+            yPercent: 40,
+            scale:
+              tpl.id === 'list-poin' || tpl.id === 'white-checklist'
+                ? 0.82
+                : tpl.id === 'big-stat' || tpl.id === 'big-headline'
+                  ? 0.78
+                  : tpl.id === 'polaroid-pin' || tpl.id === 'dual-notif'
+                    ? 0.86
+                    : tpl.id === 'icon-burst'
+                      ? 0.92
+                      : 1.02,
+            opacity: 1,
+          },
+        ],
+        1,
+        { isPreviewThumb: true }
+      );
+    }
     ctx.restore();
   }, [tpl]);
 

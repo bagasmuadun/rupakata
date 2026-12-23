@@ -581,6 +581,451 @@ function drawSingleOverlay(
       break;
     }
 
+    case 'big-headline': {
+      // Bold tilted top headline with comic spark burst lines (oke_fix.mp4 style!)
+      const drawBurst = (bx: number, by: number, dir: 1 | -1) => {
+        ctx.save();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 7 * s;
+        ctx.lineCap = 'round';
+        const angles = [-0.55, 0, 0.55];
+        angles.forEach((a, idx) => {
+          const r1 = (18 + (1 - enterP) * 10) * s;
+          const r2 = (idx === 1 ? 58 : 44) * s;
+          const ang = dir === 1 ? a : Math.PI - a;
+          ctx.beginPath();
+          ctx.moveTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1);
+          ctx.lineTo(bx + Math.cos(ang) * r2, by + Math.sin(ang) * r2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      };
+
+      ctx.rotate((-2.2 * Math.PI) / 180);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let topBottomY = -36 * s;
+      if (ov.badge) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 22 * s;
+        ctx.shadowOffsetY = 6 * s;
+        ctx.font = `900 ${86 * s}px "Montserrat", "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(ov.badge.toUpperCase(), 0, -56 * s);
+        ctx.restore();
+        topBottomY = 44 * s;
+      }
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.88)';
+      ctx.shadowBlur = 26 * s;
+      ctx.shadowOffsetY = 8 * s;
+      ctx.font = `italic 900 ${112 * s}px "Montserrat", "Plus Jakarta Sans", sans-serif`;
+      const mainText = (ov.title || 'HEADLINE').toUpperCase();
+      const mw = ctx.measureText(mainText).width;
+      ctx.fillStyle = accent;
+      ctx.fillText(mainText, 0, topBottomY);
+      ctx.restore();
+
+      // Spark burst lines flanking the headline
+      drawBurst(-mw / 2 - 22 * s, topBottomY - 6 * s, -1);
+      drawBurst(mw / 2 + 22 * s, topBottomY - 6 * s, 1);
+      break;
+    }
+
+    case 'big-stat': {
+      // Giant frameless count-up number above head (e.g., HAMPIR / 200.000)
+      const cleaned = (ov.title || '200.000').replace(/\./g, '').replace(/,/g, '.');
+      const parsed = parseStatNumber(cleaned);
+      const useDots = /\d\.\d{3}/.test(ov.title || '');
+      const countP = isThumb ? 1 : easeOutCubic(clamp01(elapsed / 0.95));
+      let displayVal = ov.title;
+      if (parsed) {
+        const raw = parsed.num * countP;
+        if (useDots) {
+          displayVal = `${parsed.prefix}${Math.round(raw).toLocaleString('id-ID')}${parsed.suffix}`;
+        } else {
+          displayVal = `${parsed.prefix}${raw.toFixed(parsed.decimals)}${parsed.suffix}`;
+        }
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (ov.badge) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.82)';
+        ctx.shadowBlur = 16 * s;
+        ctx.font = `700 ${34 * s}px "Inter", sans-serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(ov.badge.toUpperCase(), 0, -78 * s);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.88)';
+      ctx.shadowBlur = 32 * s;
+      ctx.shadowOffsetY = 10 * s;
+      ctx.font = `italic 900 ${154 * s}px "Montserrat", "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = accent;
+      ctx.fillText(displayVal, 0, 14 * s);
+      ctx.restore();
+      break;
+    }
+
+    case 'white-checklist': {
+      // Clean light-mode floating card with staggered yellow checkmarks!
+      const items = (ov.items && ov.items.length > 0 ? ov.items : ['Siapa pengirimnya?', 'Iklan apa yang muncul?', 'Akun sesuai usia?']).slice(0, 4);
+      const w = 780 * s;
+      const h = (118 + items.length * 76) * s;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.52)';
+      ctx.shadowBlur = 40 * s;
+      ctx.shadowOffsetY = 16 * s;
+      roundRect(ctx, -w / 2, -h / 2, w, h, 36 * s);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#334155';
+      ctx.font = `800 ${26 * s}px "Inter", sans-serif`;
+      ctx.fillText((ov.badge || ov.title || 'CHECKLIST').toUpperCase(), 0, -h / 2 + 52 * s);
+
+      items.forEach((item, i) => {
+        const delay = i * 0.35;
+        const ip = isThumb ? 1 : easeOutBack(clamp01((elapsed - delay) / 0.28));
+        const y = -h / 2 + (128 + i * 76) * s;
+        ctx.save();
+        ctx.globalAlpha *= isThumb ? 1 : clamp01((elapsed - delay) / 0.2);
+
+        // Checkbox rounded square
+        roundRect(ctx, -w / 2 + 44 * s, y - 24 * s, 48 * s, 48 * s, 14 * s);
+        ctx.fillStyle = ip > 0.2 ? `${accent}26` : '#F1F5F9';
+        ctx.fill();
+        ctx.strokeStyle = ip > 0.2 ? accent : '#CBD5E1';
+        ctx.lineWidth = 3 * s;
+        ctx.stroke();
+
+        // Checkmark stroke
+        if (ip > 0.15) {
+          ctx.save();
+          ctx.translate(-w / 2 + 68 * s, y);
+          ctx.scale(ip, ip);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 6 * s;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-11 * s, 1 * s);
+          ctx.lineTo(-3 * s, 9 * s);
+          ctx.lineTo(12 * s, -9 * s);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0F172A';
+        ctx.font = `700 ${34 * s}px "Plus Jakarta Sans", "Inter", sans-serif`;
+        ctx.fillText(item, -w / 2 + 114 * s, y + 2 * s);
+        ctx.restore();
+      });
+      break;
+    }
+
+    case 'dual-notif': {
+      // Two stacked notifications: light top card + dark glass bottom card!
+      const w = 790 * s;
+      const h1 = 132 * s;
+      const h2 = 132 * s;
+      const gap = 22 * s;
+      const sender = ov.badge || 'Teman main';
+
+      // Top Light Card
+      ctx.save();
+      ctx.translate(0, -h1 / 2 - gap / 2);
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 28 * s;
+      ctx.shadowOffsetY = 10 * s;
+      roundRect(ctx, -w / 2, -h1 / 2, w, h1, 28 * s);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(0, -h1 / 2 - gap / 2);
+      ctx.beginPath();
+      ctx.arc(-w / 2 + 64 * s, 0, 34 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#F1F5F9';
+      ctx.fill();
+      ctx.font = `400 ${34 * s}px "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎮', -w / 2 + 64 * s, 2 * s);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B';
+      ctx.font = `600 ${21 * s}px "Inter", sans-serif`;
+      ctx.fillText(sender, -w / 2 + 118 * s, -22 * s);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = `500 ${19 * s}px "Inter", sans-serif`;
+      ctx.fillText('sekarang', w / 2 - 34 * s, -22 * s);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0F172A';
+      ctx.font = `800 ${34 * s}px "Plus Jakarta Sans", "Inter", sans-serif`;
+      ctx.fillText(ov.title || 'Mau bonus?', -w / 2 + 118 * s, 18 * s);
+      ctx.restore();
+
+      // Bottom Dark Glass Card (staggered entrance!)
+      const p2 = isThumb ? 1 : easeOutBack(clamp01((elapsed - 0.25) / 0.3));
+      if (p2 > 0.05) {
+        ctx.save();
+        ctx.globalAlpha *= clamp01((elapsed - 0.25) / 0.2 + (isThumb ? 1 : 0));
+        ctx.translate(0, h2 / 2 + gap / 2 + (1 - Math.min(1, p2)) * 28 * s);
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 32 * s;
+        ctx.shadowOffsetY = 12 * s;
+        roundRect(ctx, -w / 2, -h2 / 2, w, h2, 28 * s);
+        ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+        ctx.font = `600 ${21 * s}px "Inter", sans-serif`;
+        ctx.fillText(sender, -w / 2 + 44 * s, -22 * s);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+        ctx.font = `500 ${19 * s}px "Inter", sans-serif`;
+        ctx.fillText('sekarang', w / 2 - 34 * s, -22 * s);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${32 * s}px "Plus Jakarta Sans", "Inter", sans-serif`;
+        ctx.fillText(ov.subtitle || 'Aku kirim link-nya, ya.', -w / 2 + 44 * s, 18 * s);
+        ctx.restore();
+      }
+      break;
+    }
+
+    case 'editorial-lt': {
+      // Minimal transparent left vertical bar nameplate (| Meutya Hafid · Menteri...)
+      const w = 680 * s;
+      const h = 110 * s;
+      const grad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+      grad.addColorStop(0, 'rgba(9, 11, 18, 0.78)');
+      grad.addColorStop(1, 'rgba(9, 11, 18, 0)');
+      roundRect(ctx, -w / 2, -h / 2, w, h, 14 * s);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      roundRect(ctx, -w / 2, -h / 2 + 16 * s, 8 * s, h - 32 * s, 4 * s);
+      ctx.fillStyle = accent;
+      ctx.fill();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 ${36 * s}px "Plus Jakarta Sans", "Inter", sans-serif`;
+      ctx.fillText(ov.title, -w / 2 + 28 * s, -16 * s);
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.font = `500 ${24 * s}px "Inter", sans-serif`;
+      ctx.fillText(ov.subtitle || '', -w / 2 + 28 * s, 24 * s);
+      break;
+    }
+
+    case 'polaroid-pin': {
+      // 3 tilted polaroid cards pinned with red pushpins!
+      const labels = ov.items && ov.items.length > 0 ? ov.items.slice(0, 3) : ['Cuplikan 1', 'Cuplikan 2', 'Cuplikan 3'];
+      const angles = [-7, 2, 6];
+      const offsets = [-255, 0, 255];
+      const cw = 260 * s;
+      const ch = 290 * s;
+      const bgColors = ['#1E293B', '#312E81', '#14532D'];
+
+      labels.forEach((lbl, i) => {
+        const delay = i * 0.14;
+        const p = isThumb ? 1 : easeOutBack(clamp01((elapsed - delay) / 0.3));
+        if (p <= 0.02) return;
+        const imgUrl = ov.imageUrls?.[i];
+        const img = imgUrl ? getOverlayImage(imgUrl) : null;
+
+        ctx.save();
+        ctx.translate(offsets[i] * s, (i === 1 ? -14 : 10) * s);
+        ctx.rotate((angles[i] * Math.PI) / 180);
+        ctx.scale(p, p);
+
+        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+        ctx.shadowBlur = 24 * s;
+        ctx.shadowOffsetY = 12 * s;
+        roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 22 * s);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Inner image area
+        const pad = 16 * s;
+        roundRect(ctx, -cw / 2 + pad, -ch / 2 + pad, cw - pad * 2, ch - pad * 2 - 44 * s, 14 * s);
+        ctx.fillStyle = bgColors[i % bgColors.length];
+        ctx.fill();
+        if (img) {
+          ctx.save();
+          ctx.clip();
+          ctx.drawImage(img, -cw / 2 + pad, -ch / 2 + pad, cw - pad * 2, ch - pad * 2 - 44 * s);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.font = `700 ${26 * s}px "Inter", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`📷`, 0, -34 * s);
+          ctx.font = `600 ${20 * s}px "Inter", sans-serif`;
+          ctx.fillText(lbl, 0, 12 * s);
+        }
+
+        // Caption strip at bottom of polaroid
+        ctx.fillStyle = '#334155';
+        ctx.font = `700 ${20 * s}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl.slice(0, 16), 0, ch / 2 - 26 * s);
+
+        // Red pushpin dot at top center
+        ctx.beginPath();
+        ctx.arc(0, -ch / 2 + 6 * s, 16 * s, 0, Math.PI * 2);
+        ctx.fillStyle = accent || '#EF4444';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-4 * s, -ch / 2 + 2 * s, 5 * s, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fill();
+
+        ctx.restore();
+      });
+      break;
+    }
+
+    case 'icon-burst': {
+      // Crisp white circular badge + bold symbol/emoji + golden spark rays!
+      const r = 92 * s;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.48)';
+      ctx.shadowBlur = 28 * s;
+      ctx.shadowOffsetY = 12 * s;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${86 * s}px "Inter", sans-serif`;
+      ctx.fillText(ov.badge || '🎮', 0, 4 * s);
+
+      // Right-side accent badge / question mark with spark rays
+      if (ov.title) {
+        ctx.save();
+        ctx.font = `italic 900 ${112 * s}px "Montserrat", sans-serif`;
+        ctx.fillStyle = accent;
+        ctx.shadowColor = 'rgba(0,0,0,0.75)';
+        ctx.shadowBlur = 18 * s;
+        ctx.fillText(ov.title, r + 64 * s, 4 * s);
+        ctx.restore();
+      }
+      // Subtle burst rays left
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 6 * s;
+      ctx.lineCap = 'round';
+      [-0.5, 0, 0.5].forEach((a) => {
+        const ang = Math.PI - a;
+        ctx.beginPath();
+        ctx.moveTo(-r - 16 * s + Math.cos(ang) * 6 * s, Math.sin(ang) * 16 * s);
+        ctx.lineTo(-r - 16 * s + Math.cos(ang) * 40 * s, Math.sin(ang) * 44 * s);
+        ctx.stroke();
+      });
+      ctx.restore();
+      break;
+    }
+
+    case 'outro-card': {
+      // Full-screen editorial closing card (Temani anak main. / Cek bareng. + brush underline)
+      ctx.restore(); // draw full-canvas backdrop directly without transform offset
+      ctx.save();
+      const fade = isThumb ? 1 : clamp01(enterP * 1.6) * exitP * (ov.opacity ?? 1);
+      ctx.globalAlpha = fade;
+
+      const bg = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+      bg.addColorStop(0, '#0B1220');
+      bg.addColorStop(0.55, '#0F172A');
+      bg.addColorStop(1, '#111827');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+      // Center framed square badge
+      const sq = 380 * s;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 40 * s;
+      roundRect(ctx, canvasWidth / 2 - sq / 2, canvasHeight * 0.34 - sq / 2, sq, sq, 38 * s);
+      ctx.fillStyle = '#1E293B';
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 8 * s;
+      ctx.stroke();
+      const heroImg = ov.imageUrl ? getOverlayImage(ov.imageUrl) : null;
+      if (heroImg) {
+        ctx.clip();
+        ctx.drawImage(heroImg, canvasWidth / 2 - sq / 2, canvasHeight * 0.34 - sq / 2, sq, sq);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.font = `700 ${86 * s}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✦', canvasWidth / 2, canvasHeight * 0.34);
+      }
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (ov.badge) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${50 * s}px "Plus Jakarta Sans", "Inter", sans-serif`;
+        ctx.fillText(ov.badge, canvasWidth / 2, canvasHeight * 0.56);
+      }
+
+      const bigTitle = ov.title || 'Cek bareng.';
+      ctx.font = `italic 900 ${96 * s}px "Montserrat", "Plus Jakarta Sans", sans-serif`;
+      const tw = ctx.measureText(bigTitle).width;
+      ctx.fillStyle = accent;
+      ctx.fillText(bigTitle, canvasWidth / 2, canvasHeight * 0.635);
+
+      // Curved brush underline
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(canvasWidth / 2 - tw / 2, canvasHeight * 0.678);
+      ctx.quadraticCurveTo(canvasWidth / 2, canvasHeight * 0.662, canvasWidth / 2 + tw / 2, canvasHeight * 0.672);
+      ctx.stroke();
+
+      if (ov.subtitle) {
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
+        ctx.font = `500 ${26 * s}px "Inter", sans-serif`;
+        ctx.fillText(ov.subtitle, canvasWidth / 2, canvasHeight * 0.88);
+      }
+      break;
+    }
+
     case 'cta-pill':
     default: {
       const pulse = isThumb ? 1 : 1 + Math.sin(elapsed * 5.2) * 0.03;

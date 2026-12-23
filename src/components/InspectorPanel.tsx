@@ -578,7 +578,10 @@ export function InspectorPanel({
                     </div>
                   </label>
                 </div>
-                {(selectedOverlay.templateId === 'list-poin' || selectedOverlay.templateId === 'split-compare') && (
+                {(selectedOverlay.templateId === 'list-poin' ||
+                  selectedOverlay.templateId === 'split-compare' ||
+                  selectedOverlay.templateId === 'white-checklist' ||
+                  selectedOverlay.templateId === 'polaroid-pin') && (
                   <label className="block space-y-0.5">
                     <span className="text-[9.5px] text-[#a79fc2]">Daftar Poin (pisah koma)</span>
                     <input
@@ -840,6 +843,36 @@ export function InspectorPanel({
                   />
                   Highlight Italic
                 </label>
+              </div>
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[10.5px] text-[#9aa5c4] block">Garis Bawah Highlight</span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'none', label: 'Mati' },
+                      { id: 'solid', label: 'Garis' },
+                      { id: 'brush', label: 'Brush ✎' },
+                    ] as const
+                  ).map((u) => (
+                    <button
+                      key={u.id}
+                      onClick={() => onChangeCaptionStyle({ highlightUnderline: u.id })}
+                      className={`py-1 rounded text-[10px] font-medium border cursor-pointer transition ${
+                        (captionStyle.highlightUnderline || 'none') === u.id
+                          ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                          : 'bg-[#141826] border-[#232940] text-[#95a0be] hover:text-white'
+                      }`}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  value={captionStyle.footerNote || ''}
+                  onChange={(e) => onChangeCaptionStyle({ footerNote: e.target.value })}
+                  placeholder="Catatan sumber bawah (ops. mis. Sumber · Komdigi 2026)"
+                  className="w-full h-7 px-2 rounded bg-[#141826] border border-[#232940] text-[10.5px] text-white placeholder:text-[#5b6582] outline-none focus:border-[#5e7bff]"
+                />
               </div>
             </div>
 
